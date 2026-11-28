@@ -6,11 +6,48 @@
   <meta name="theme-color" content="#05070D">
   <title>Sky Map</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <script>
+    // Apply the saved red theme before first paint so a night-adapted eye is never flashed.
+    try { if (localStorage.getItem('red') === '1') document.documentElement.dataset.theme = 'red'; } catch (e) {}
+  </script>
   <link rel="stylesheet" href="src/ui/style.css">
 </head>
 <body>
   <canvas id="sky" aria-label="Bản đồ sao"></canvas>
+  <button id="btn-about" type="button" aria-label="Giới thiệu và nguồn dữ liệu">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+  </button>
+  <button id="btn-red" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ đỏ để bảo vệ mắt khi quan sát">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+  </button>
+  <button id="info" type="button" aria-label="Vị trí và giờ hiện tại. Chạm để đổi vị trí"></button>
   <div id="status" role="status"></div>
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <h2 id="about-title">Sky Map</h2>
+    <p>Bản đồ sao theo cảm biến, chạy offline. Sao tính theo tọa độ J2000, chưa bù tiến động (lệch khoảng 0,4°).</p>
+    <p>Mặt Trời, Mặt Trăng, hành tinh: công thức của Paul Schlyter (sai số dưới 0,1° so với JPL Horizons).</p>
+    <p>Sao: HYG Database v4.1 (CC BY-SA 4.0), github.com/astronexus/HYG-Database</p>
+    <p>Chòm sao: d3-celestial (BSD-3-Clause), github.com/ofrohn/d3-celestial</p>
+    <div class="row"><button type="button" id="about-close">Đóng</button></div>
+  </dialog>
+  <dialog id="loc-dialog" aria-labelledby="loc-title">
+    <form id="loc-form" method="dialog">
+      <h2 id="loc-title">Vị trí quan sát</h2>
+      <label>Vĩ độ (°, Bắc là dương)
+        <input id="loc-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" required>
+      </label>
+      <label>Kinh độ (°, Đông là dương)
+        <input id="loc-lon" type="number" step="any" min="-180" max="180" inputmode="decimal" required>
+      </label>
+      <p id="loc-error" role="alert"></p>
+      <div class="row">
+        <button type="button" id="loc-gps">Dùng GPS</button>
+        <button type="button" id="loc-cancel">Hủy</button>
+        <button type="submit" id="loc-save">Lưu</button>
+      </div>
+    </form>
+  </dialog>
   <div id="bar">
     <button id="btn-mode" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ cảm biến">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5Z"/></svg>
@@ -19,6 +56,10 @@
     <button id="btn-align" type="button" aria-label="Căn chỉnh hướng: hướng mặt sau điện thoại vào sao Bắc Đẩu rồi bấm">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
       <span>Căn Polaris</span>
+    </button>
+    <button id="btn-labels" type="button" aria-pressed="true" aria-label="Hiện hoặc ẩn tên sao và tên chòm sao">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12.5V5h7.5l8 8-7.5 7.5Z"/><circle cx="8" cy="9" r="1"/></svg>
+      <span>Nhãn</span>
     </button>
     <label id="decl-label">Lệch
       <input id="decl" type="number" step="0.1" inputmode="decimal" aria-label="Độ lệch hướng so với Bắc thật, đơn vị độ">°

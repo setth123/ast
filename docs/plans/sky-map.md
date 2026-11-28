@@ -80,18 +80,19 @@ Mỗi step làm xong sẽ dừng để bạn duyệt (mục 6 CLAUDE.md).
   chỉnh; nhắc hiệu chuẩn la bàn.
   Verify: trên điện thoại thật qua HTTPS (cần Step 8 phần host, xem Rủi ro #1);
   trỏ vào Polaris/Mặt Trăng thật để so.
-- [ ] **Step 6 - Vị trí và thời gian.** Geolocation, fallback nhập tay, lưu lại,
+- [x] **Step 6 - Vị trí và thời gian.** Geolocation, fallback nhập tay, lưu lại,
   hiển thị giờ/địa điểm đang dùng.
   Verify: đổi địa điểm -> bầu trời đổi đúng; từ chối quyền -> không lỗi.
-- [ ] **Step 7 - Chòm sao và nhãn.** Đường nối chòm sao, tên chòm sao, tên các
+- [x] **Step 7 - Chòm sao và nhãn.** Đường nối chòm sao, tên chòm sao, tên các
   sao sáng nhất, bật/tắt nhãn.
   Verify: so ảnh với Stellarium.
-- [ ] **Step 8 - Chế độ đỏ, offline, host, hoàn thiện.** Chế độ đỏ, Wake Lock,
+- [x] **Step 8 - Chế độ đỏ, offline, host, hoàn thiện.** (đã xong, TRỪ việc đưa lên
+  HTTPS: chờ bạn xác nhận repo; chưa `git init`, chưa đẩy gì lên mạng) Chế độ đỏ, Wake Lock,
   service worker cache đủ để chạy offline, icon, đưa lên HTTPS (sau khi bạn
   đồng ý), cài vào màn hình chính.
   Verify: bật chế độ máy bay vẫn chạy; kiểm tra tương phản theo
   `docs/ui-style.md`; chạy toàn bộ test.
-- [ ] **Step 9 - Mặt Trời/Mặt Trăng/hành tinh.** Công thức đơn giản (Schlyter)
+- [x] **Step 9 - Mặt Trời/Mặt Trăng/hành tinh.** Công thức đơn giản (Schlyter)
   cho vị trí, kèm pha Mặt Trăng.
   Files: `src/astro/planets.js` + test.
   Verify: so với Stellarium, sai lệch dưới ~1 độ.
@@ -113,3 +114,44 @@ Mỗi step làm xong sẽ dừng để bạn duyệt (mục 6 CLAUDE.md).
 
 ## UI Style
 Xem [docs/ui-style.md](../ui-style.md). File này được duyệt cùng plan.
+
+## Result Summary
+
+**Đã làm (cả 9 bước, đều đã được duyệt)**
+- Webapp/PWA tĩnh, JavaScript thuần, không build step: bản đồ sao theo cảm biến
+  (`AbsoluteOrientationSensor`, dự phòng `deviceorientationabsolute`), 5.070 sao,
+  89 chòm sao (tên IAU), Mặt Trời, Mặt Trăng (có pha), 5 hành tinh.
+- Vị trí: GPS, nhập tay, lưu lại. Độ lệch từ trường nhập tay, qua một hàm duy nhất
+  `getDeclination()` để nâng cấp sau; nút căn chỉnh theo Polaris.
+- Chế độ đỏ, giữ màn hình sáng, chạy offline (service worker), cài vào màn hình
+  chính (manifest, icon Orion), ghi nguồn dữ liệu trong app.
+- Kiểm tra: 76 test tự động (`node --test`), kiểm tra từ đầu đến cuối bằng Chrome
+  headless với cảm biến, GPS và mạng giả lập, đối chiếu vị trí thiên thể với
+  NASA/JPL Horizons (Mặt Trăng lệch tối đa 0,08°, hành tinh ≤ 0,03°).
+- Tài liệu: `docs/ui-style.md`, `docs/data-sources.md`,
+  `docs/plans/sky-map-testcases.md` (50 test case).
+
+**Chưa làm**
+- Đưa lên HTTPS: bạn tự lo (repo `origin` đã có sẵn, chưa commit/đẩy phần thay đổi).
+- Bù tiến động (bạn quyết định không làm).
+- Căn chỉnh theo Mặt Trăng hoặc Mặt Trời (hiện chỉ có Polaris).
+- Chỉ báo "đang tải", nút riêng để tắt đường nối chòm sao.
+
+**Vấn đề ngoài phạm vi đã ghi nhận (chỉ nêu, chưa sửa)**
+- Serpens Caput và Serpens Cauda dùng chung dữ liệu đường nối nên bị vẽ trùng nhau.
+- Nhãn sát mép màn hình có thể bị cắt một phần.
+- Các script kiểm tra từ đầu đến cuối bằng Chrome headless nằm ở thư mục tạm của
+  phiên làm việc, không nằm trong repo (chỉ các test `node --test` nằm trong repo).
+- Ở Việt Nam sao Bắc Đẩu thấp (~21°), có thể bị che; nên có phương án căn chỉnh khác.
+- Khi nhập vĩ độ vượt giới hạn, thông báo lỗi là của trình duyệt (bong bóng), không
+  phải của app.
+
+**Chưa kiểm tra được**
+- Toàn bộ app trên điện thoại thật: cảm biến thật (độ nhiễu, độ trễ, hướng đúng),
+  GPS thật, hộp thoại xin quyền, cài đặt PWA thật, Wake Lock và khóa màn hình dọc
+  trên máy thật.
+- Chế độ xoay ngang và đường dự phòng `deviceorientationabsolute` (chỉ kiểm tra
+  phần toán bằng test).
+- Chạy trên GitHub Pages (đường dẫn con): mới kiểm tra rằng code không có đường dẫn
+  tuyệt đối, chưa thử thực tế.
+- So sánh trực quan với Stellarium (đã so với JPL Horizons).

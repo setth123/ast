@@ -57,7 +57,7 @@ const linesById = new Map(lineData.map((f) => [f.id, f.geometry.coordinates]));
 
 const constellations = names.map((f) => ({
   id: f.id,
-  name: f.properties.en,
+  name: f.properties.name, // IAU (Latin) name, e.g. Taurus
   center: [ra360(f.geometry.coordinates[0]), f.geometry.coordinates[1]],
   lines: (linesById.get(f.id) || []).map((seg) =>
     seg.map(([lon, lat]) => [ra360(lon), lat])

@@ -1,9 +1,23 @@
-const CACHE = 'skymap-v1';
+const CACHE = 'skymap-v3';
 const SHELL = [
   './',
   'index.html',
   'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'data/constellations.json',
+  'data/stars.json',
   'src/main.js',
+  'src/astro/astro.js',
+  'src/astro/declination.js',
+  'src/astro/planets.js',
+  'src/data/catalog.js',
+  'src/location/location.js',
+  'src/sensors/orientation.js',
+  'src/ui/labels.js',
+  'src/ui/projection.js',
+  'src/ui/skyview.js',
   'src/ui/style.css',
 ];
 
@@ -21,16 +35,19 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
-// Network-first so edits show up while developing; fall back to cache offline.
+// Network-first so updates show up as soon as you are online; the cache makes
+// the app work offline. ignoreSearch: '/?lat=..&t=..' must match the cached page.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

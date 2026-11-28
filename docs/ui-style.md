@@ -25,8 +25,10 @@ Chế độ thường (đêm):
 - Điểm nhấn (nút đang bật, hướng Bắc): `#E8B04A` (hổ phách)
 
 Chế độ đỏ (bảo vệ mắt): chỉ dùng dải đỏ trên nền đen, không có xanh/lục.
-- Nền `#000000`, sao `#FF4A3D`, đường `#6B1A14`, nhãn `#B8352B`,
+- Nền `#000000`, sao `#FF4A3D`, đường `#6B1A14`, nhãn `#D84A3E`,
   nhấn `#FF6A5A`.
+  (Nhãn đổi từ `#B8352B` sang `#D84A3E` ở Step 8: màu cũ chỉ đạt tương phản 3,58:1,
+  dưới mức 4,5:1 yêu cầu bên dưới.)
 
 ## Font và cỡ chữ
 Font hệ thống (`system-ui`, không nhúng font). Nhãn sao 12px, nhãn chòm sao 13px
@@ -34,7 +36,8 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
 
 ## Khoảng cách và bố cục
 - Toàn màn hình là `SkyView`; UI chỉ gồm một thanh mỏng ở trên (giờ, địa điểm) và
-  cụm nút nhỏ ở dưới (cảm biến/kéo tay, chế độ đỏ, nhãn on/off).
+  cụm nút nhỏ ở dưới (cảm biến/kéo tay, căn Polaris, nhãn on/off, độ lệch).
+- Hai nút nhỏ ở góc trên: giới thiệu/nguồn dữ liệu (trái), chế độ đỏ (phải).
 - Lề 16px, vùng chạm tối thiểu 48px. Chừa vùng an toàn (`env(safe-area-inset-*)`).
 - Thanh/nút nền trong suốt hoặc `#000000` ở độ mờ 40%, không đổ bóng.
 

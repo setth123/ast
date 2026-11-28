@@ -1,6 +1,8 @@
 import { julianDate, equatorialToHorizontal } from '../astro/astro.js';
 import { getDeclination, setManualDeclination } from '../astro/declination.js';
+import { solarSystemBodies, topocentricMoonAltitude } from '../astro/planets.js';
 import { applyDeclination, smoothCamera } from '../sensors/orientation.js';
+import { labelMagLimit, tryPlace } from './labels.js';
 import { altAzToVector, makeCamera, pixelScale, project } from './projection.js';
 
 const FOV_MIN = 10;
@@ -19,6 +21,8 @@ export class SkyView {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.stars = catalog.stars;
+    this.constellations = catalog.constellations;
+    this.showLabels = true;
     this.lat = lat;
     this.lon = lon;
     this.fixedDate = date || null; // null = follow the clock
@@ -42,16 +46,37 @@ export class SkyView {
   refreshColors() {
     const s = getComputedStyle(document.documentElement);
     const get = (n) => s.getPropertyValue(n).trim();
-    this.colors = { bg: get('--sky-bg'), star: get('--star'), label: get('--label'), accent: get('--accent') };
+    this.colors = {
+      bg: get('--sky-bg'), star: get('--star'), label: get('--label'), accent: get('--accent'),
+      line: get('--constellation-line'),
+    };
   }
 
-  // Star positions in the horizontal frame; only changes with time/location.
+  setLabels(on) {
+    this.showLabels = on;
+    this.render();
+  }
+
+  // Star and constellation positions in the horizontal frame; only changes
+  // with time/location.
   recompute() {
     const jd = julianDate(this.fixedDate || new Date());
-    this.stars.forEach((s, i) => {
-      const { alt, az } = equatorialToHorizontal(s.ra, s.dec, this.lat, this.lon, jd);
-      this.vectors.set(altAzToVector(alt, az), i * 3);
+    const toVector = (ra, dec) => {
+      const { alt, az } = equatorialToHorizontal(ra, dec, this.lat, this.lon, jd);
+      return altAzToVector(alt, az);
+    };
+    this.stars.forEach((s, i) => this.vectors.set(toVector(s.ra, s.dec), i * 3));
+    // Sun, Moon, planets (positions of date). The Moon is nudged down by parallax.
+    this.bodies = solarSystemBodies(jd).map((b) => {
+      const h = equatorialToHorizontal(b.ra, b.dec, this.lat, this.lon, jd);
+      const alt = b.id === 'moon' ? topocentricMoonAltitude(h.alt, b.dist) : h.alt;
+      return { ...b, vector: altAzToVector(alt, h.az) };
     });
+    this.conData = this.constellations.map((c) => ({
+      name: c.name,
+      center: toVector(c.center[0], c.center[1]),
+      segments: c.lines.map((line) => line.map(([ra, dec]) => toVector(ra, dec))),
+    }));
   }
 
   resize() {
@@ -65,6 +90,13 @@ export class SkyView {
 
   now() {
     return this.fixedDate || new Date();
+  }
+
+  setLocation(lat, lon) {
+    this.lat = lat;
+    this.lon = lon;
+    this.recompute();
+    this.render();
   }
 
   // The camera in the TRUE-north frame that the stars are computed in.
@@ -85,9 +117,84 @@ export class SkyView {
     ctx.fillStyle = colors.bg;
     ctx.fillRect(0, 0, w, h);
 
+    this.drawConstellationLines(cam, scale, cx, cy);
     this.drawStars(cam, scale, cx, cy, w, h);
+    this.drawBodies(cam, scale, cx, cy);
     this.drawHorizon(cam, scale, cx, cy);
+    if (this.showLabels) this.drawLabels(cam, scale, cx, cy, w, h);
     if (this.mode === 'sensor') this.drawCrosshair(cx, cy);
+  }
+
+  // Lines below the horizon are dimmed, like the stars.
+  drawConstellationLines(cam, scale, cx, cy) {
+    const { ctx } = this;
+    const above = new Path2D(), below = new Path2D();
+    for (const c of this.conData) {
+      for (const line of c.segments) {
+        let prev = null, prevV = null;
+        for (const v of line) {
+          const p = project(cam, v, scale);
+          if (p && prev) {
+            const path = (v[2] + prevV[2]) / 2 < 0 ? below : above;
+            path.moveTo(cx + prev.x, cy + prev.y);
+            path.lineTo(cx + p.x, cy + p.y);
+          }
+          prev = p; prevV = v;
+        }
+      }
+    }
+    ctx.strokeStyle = this.colors.line;
+    ctx.lineWidth = 1;
+    ctx.stroke(above);
+    ctx.globalAlpha = 0.35;
+    ctx.stroke(below);
+    ctx.globalAlpha = 1;
+  }
+
+  // Star names first (brightest win collisions), then constellation names.
+  drawLabels(cam, scale, cx, cy, w, h) {
+    const { ctx, colors, stars, vectors } = this;
+    const placed = [];
+    const inside = (x, y) => x > 8 && x < w - 8 && y > 8 && y < h - 8;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = colors.label;
+
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    for (const b of this.bodies) { // Sun, Moon and planets first: they win collisions
+      if (b.vector[2] < 0) continue;
+      const p = project(cam, b.vector, scale);
+      if (!p) continue;
+      const x = cx + p.x + this.bodyRadius(b, scale) + 6, y = cy + p.y;
+      if (!inside(x, y)) continue;
+      const text = b.id === 'moon' ? `${b.name} ${Math.round(b.illum * 100)}%` : b.name;
+      if (tryPlace(placed, { x, y: y - 7, w: ctx.measureText(text).width, h: 14 })) ctx.fillText(text, x, y);
+    }
+    const limit = labelMagLimit(this.fov);
+    for (let i = 0; i < stars.length && stars[i].mag <= limit; i++) {
+      if (!stars[i].name || vectors[i * 3 + 2] < 0) continue;
+      const p = project(cam, [vectors[i * 3], vectors[i * 3 + 1], vectors[i * 3 + 2]], scale);
+      if (!p) continue;
+      const x = cx + p.x + 8, y = cy + p.y;
+      if (!inside(x, y)) continue;
+      const width = ctx.measureText(stars[i].name).width;
+      if (tryPlace(placed, { x, y: y - 7, w: width, h: 14 })) ctx.fillText(stars[i].name, x, y);
+    }
+
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
+    for (const c of this.conData) {
+      if (c.center[2] < 0.02) continue;
+      const p = project(cam, c.center, scale);
+      if (!p) continue;
+      const x = cx + p.x, y = cy + p.y;
+      if (!inside(x, y)) continue;
+      const text = c.name.toUpperCase();
+      const width = ctx.measureText(text).width;
+      if (tryPlace(placed, { x: x - width / 2, y: y - 8, w: width, h: 16 })) ctx.fillText(text, x, y);
+    }
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   }
 
   drawCrosshair(cx, cy) {
@@ -165,6 +272,78 @@ export class SkyView {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  }
+
+  // On-screen radius of a Sun/Moon/planet marker. The Sun and Moon are about
+  // half a degree wide, but never drawn smaller than a tappable-looking dot.
+  bodyRadius(b, scale) {
+    const pxPerDeg = (scale * Math.PI) / 180;
+    if (b.id === 'sun') return Math.max(6, 0.27 * pxPerDeg);
+    if (b.id === 'moon') return Math.max(7, 0.26 * pxPerDeg);
+    return Math.min(6, Math.max(1.5, 0.5 + (MAG_FAINTEST - b.mag) * 0.45));
+  }
+
+  drawBodies(cam, scale, cx, cy) {
+    const { ctx, colors } = this;
+    for (const b of this.bodies) {
+      const p = project(cam, b.vector, scale);
+      if (!p) continue;
+      const x = cx + p.x, y = cy + p.y;
+      const r = this.bodyRadius(b, scale);
+      ctx.globalAlpha = b.vector[2] < 0 ? 0.35 : 1; // dim below the horizon
+      if (b.id === 'moon') {
+        this.drawMoon(cam, scale, p, x, y, r, b);
+      } else {
+        ctx.fillStyle = colors.accent;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        if (b.id === 'sun') {
+          ctx.strokeStyle = colors.accent;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Moon disc with its phase. The lit side faces the Sun, found by stepping a
+  // little way from the Moon towards the Sun along the sky and projecting that.
+  drawMoon(cam, scale, p, x, y, r, moon) {
+    const { ctx, colors } = this;
+    const m = moon.vector, s = this.bodies[0].vector;
+    const along = m[0] * s[0] + m[1] * s[1] + m[2] * s[2];
+    const t = [s[0] - along * m[0], s[1] - along * m[1], s[2] - along * m[2]];
+    const tn = Math.hypot(...t) || 1;
+    const q = [m[0] + (0.02 * t[0]) / tn, m[1] + (0.02 * t[1]) / tn, m[2] + (0.02 * t[2]) / tn];
+    const pq = project(cam, q, scale);
+    const angle = pq ? Math.atan2(pq.y - p.y, pq.x - p.x) : 0;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle); // local +x now points towards the Sun
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = colors.bg; // hides stars behind the dark side
+    ctx.fill();
+    ctx.strokeStyle = colors.label;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Lit part: right half-disc plus (gibbous) or minus (crescent) a half-ellipse.
+    const k = moon.illum;
+    const rx = r * Math.abs(2 * k - 1);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+    if (k > 0.5) ctx.ellipse(0, 0, rx, r, 0, Math.PI / 2, (3 * Math.PI) / 2, false);
+    else ctx.ellipse(0, 0, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+    ctx.closePath();
+    ctx.fillStyle = colors.star;
+    ctx.fill();
+    ctx.restore();
   }
 
   drawHorizon(cam, scale, cx, cy) {

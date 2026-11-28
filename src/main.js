@@ -1,20 +1,26 @@
 import { loadCatalog } from './data/catalog.js';
 import { getDeclination, setManualDeclination } from './astro/declination.js';
 import { startOrientation } from './sensors/orientation.js';
+import {
+  DEFAULT_LOCATION, validateLatLon, formatLocation, loadSavedLocation, saveLocation, getGpsPosition,
+} from './location/location.js';
 import { SkyView } from './ui/skyview.js';
 
-// Temporary until Step 6 (geolocation): Hanoi. Optional URL overrides, handy
-// for comparing against Stellarium: ?lat=..&lon=..&t=2026-11-26T14:00:00Z&az=..&alt=..&fov=..
+// Optional URL overrides, handy for comparing against Stellarium:
+// ?lat=..&lon=..&t=2026-11-26T14:00:00Z&az=..&alt=..&fov=..
 const q = new URLSearchParams(location.search);
 const num = (key, fallback) => (q.has(key) ? parseFloat(q.get(key)) : fallback);
-const lat = num('lat', 21.03);
-const lon = num('lon', 105.85);
+
+// Start location: URL override > saved location (GPS or manual) > default (Hanoi).
+const urlOverride = q.has('lat') && q.has('lon') && validateLatLon(num('lat'), num('lon'));
+const saved = loadSavedLocation();
+const start = urlOverride ? { lat: num('lat'), lon: num('lon') } : saved || DEFAULT_LOCATION;
 
 const canvas = document.getElementById('sky');
 const catalog = await loadCatalog();
 const view = new SkyView(canvas, catalog, {
-  lat,
-  lon,
+  lat: start.lat,
+  lon: start.lon,
   date: q.has('t') ? new Date(q.get('t')) : null,
   az: num('az', 180),
   alt: num('alt', 35),
@@ -38,7 +44,7 @@ function say(message, ms = 5000) {
 }
 
 const showDeclination = () => {
-  declInput.value = +getDeclination(lat, lon, view.now()).toFixed(1);
+  declInput.value = +getDeclination(view.lat, view.lon, view.now()).toFixed(1);
 };
 showDeclination();
 declInput.addEventListener('change', () => {
@@ -73,6 +79,111 @@ alignBtn.addEventListener('click', () => {
   if (result.error === 'too-high') return say('Hạ điện thoại xuống gần phương ngang rồi căn lại.');
   showDeclination();
   say(`Đã căn theo Polaris: lệch ${result.declination.toFixed(1)}° (đổi ${result.delta.toFixed(1)}°)`);
+});
+
+// Labels on/off, remembered between visits.
+const labelsBtn = document.getElementById('btn-labels');
+function setLabels(on) {
+  view.setLabels(on);
+  labelsBtn.setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem('labels', on ? '1' : '0'); } catch { /* ignore */ }
+}
+let labelsOn = true;
+try { labelsOn = localStorage.getItem('labels') !== '0'; } catch { /* default on */ }
+setLabels(labelsOn);
+labelsBtn.addEventListener('click', () => setLabels(labelsBtn.getAttribute('aria-pressed') !== 'true'));
+
+// Red mode keeps the eyes dark-adapted. The saved choice is applied in index.html
+// before first paint; this keeps the canvas, button and browser bar in sync.
+const redBtn = document.getElementById('btn-red');
+function setRed(on) {
+  if (on) document.documentElement.dataset.theme = 'red';
+  else delete document.documentElement.dataset.theme;
+  document.querySelector('meta[name="theme-color"]').content = on ? '#000000' : '#05070D';
+  redBtn.setAttribute('aria-pressed', String(on));
+  view.refreshColors();
+  view.render();
+  try { localStorage.setItem('red', on ? '1' : '0'); } catch { /* ignore */ }
+}
+setRed(document.documentElement.dataset.theme === 'red');
+redBtn.addEventListener('click', () => setRed(redBtn.getAttribute('aria-pressed') !== 'true'));
+
+// Keep the screen on while observing. The lock is released when the tab is hidden.
+async function keepAwake() {
+  try { await navigator.wakeLock.request('screen'); } catch { /* unsupported or refused: ignore */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+keepAwake();
+
+const aboutDialog = document.getElementById('about-dialog');
+document.getElementById('btn-about').addEventListener('click', () => aboutDialog.showModal());
+document.getElementById('about-close').addEventListener('click', () => aboutDialog.close());
+
+// --- Location and time ---
+const infoBtn = document.getElementById('info');
+const dialog = document.getElementById('loc-dialog');
+const latInput = document.getElementById('loc-lat');
+const lonInput = document.getElementById('loc-lon');
+const locError = document.getElementById('loc-error');
+
+function updateInfo() {
+  const time = view.now().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  infoBtn.textContent = `${formatLocation(view.lat, view.lon)} · ${time}`;
+}
+updateInfo();
+setInterval(updateInfo, 20000);
+
+function applyLocation(lat, lon, source) {
+  view.setLocation(lat, lon);
+  saveLocation(lat, lon, source);
+  showDeclination();
+  updateInfo();
+}
+
+const GPS_ERRORS = {
+  denied: 'Bị từ chối quyền vị trí.',
+  timeout: 'Hết thời gian chờ GPS.',
+  unavailable: 'Không lấy được vị trí.',
+  unsupported: 'Trình duyệt không hỗ trợ định vị.',
+};
+
+async function useGps() {
+  try {
+    const { lat, lon } = await getGpsPosition();
+    applyLocation(lat, lon, 'gps');
+    say(`Vị trí GPS: ${formatLocation(lat, lon)}`);
+    return true;
+  } catch (e) {
+    const where = saved ? 'vị trí đã lưu' : 'Hà Nội';
+    say(`${GPS_ERRORS[e.message] || GPS_ERRORS.unavailable} Đang dùng ${where}. Chạm vào tọa độ ở trên để nhập tay.`, 9000);
+    return false;
+  }
+}
+
+// Manual entry is respected as-is; otherwise refresh from GPS at startup.
+if (!urlOverride && !(saved && saved.source === 'manual')) useGps();
+
+infoBtn.addEventListener('click', () => {
+  latInput.value = +view.lat.toFixed(4);
+  lonInput.value = +view.lon.toFixed(4);
+  locError.textContent = '';
+  dialog.showModal();
+});
+document.getElementById('loc-cancel').addEventListener('click', () => dialog.close());
+document.getElementById('loc-gps').addEventListener('click', async () => {
+  locError.textContent = 'Đang lấy vị trí…';
+  if (await useGps()) dialog.close();
+  else locError.textContent = 'Không lấy được GPS. Hãy nhập tay.';
+});
+document.getElementById('loc-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const lat = parseFloat(latInput.value), lon = parseFloat(lonInput.value);
+  if (!validateLatLon(lat, lon)) {
+    locError.textContent = 'Vĩ độ từ −90 đến 90, kinh độ từ −180 đến 180.';
+    return;
+  }
+  applyLocation(lat, lon, 'manual');
+  dialog.close();
 });
 
 if ('serviceWorker' in navigator) {

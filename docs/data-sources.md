@@ -13,3 +13,10 @@
 - Dùng cá nhân thì không vướng. Nếu công khai (ví dụ GitHub Pages), ghi nguồn
   như bảng này ngay trong app (sẽ thêm ở Step 8). CC BY-SA yêu cầu giữ cùng
   giấy phép cho dữ liệu phái sinh (`data/stars.json`).
+
+## Thuật toán
+
+| Nội dung | Nguồn |
+|---|---|
+| Vị trí Mặt Trời, Mặt Trăng, 5 hành tinh (`src/astro/planets.js`) | Paul Schlyter, "How to compute planetary positions", stjarnhimlen.se/comp/ppcomp.html |
+| Số liệu đối chiếu trong `test/planets.test.js` | NASA/JPL Horizons, ssd.jpl.nasa.gov/api/horizons.api (dữ liệu công cộng) |
