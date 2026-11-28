@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#05070D">
+  <title>Sky Map</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="src/ui/style.css">
+</head>
+<body>
+  <canvas id="sky" aria-label="Bản đồ sao"></canvas>
+  <div id="status" role="status"></div>
+  <div id="bar">
+    <button id="btn-mode" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ cảm biến">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5Z"/></svg>
+      <span>Cảm biến</span>
+    </button>
+    <button id="btn-align" type="button" aria-label="Căn chỉnh hướng: hướng mặt sau điện thoại vào sao Bắc Đẩu rồi bấm">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+      <span>Căn Polaris</span>
+    </button>
+    <label id="decl-label">Lệch
+      <input id="decl" type="number" step="0.1" inputmode="decimal" aria-label="Độ lệch hướng so với Bắc thật, đơn vị độ">°
+    </label>
+  </div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

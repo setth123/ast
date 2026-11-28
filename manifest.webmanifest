@@ -1,0 +1,10 @@
+{
+  "name": "Sky Map",
+  "short_name": "Sky Map",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05070D",
+  "theme_color": "#05070D"
+}

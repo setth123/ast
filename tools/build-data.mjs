@@ -1,0 +1,68 @@
+// Builds data/stars.json and data/constellations.json from downloaded sources.
+// Usage: node tools/build-data.mjs <dir containing hygdata_v41.csv,
+//        constellations.json, constellations.lines.json>
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const MAG_LIMIT = 6.0;
+const inDir = process.argv[2];
+if (!inDir) {
+  console.error('usage: node tools/build-data.mjs <input dir>');
+  process.exit(1);
+}
+const outDir = new URL('../data/', import.meta.url).pathname;
+mkdirSync(outDir, { recursive: true });
+
+// --- Stars (HYG v4.1). RA is in hours in the source; we store degrees. ---
+function parseCsvLine(line) {
+  const out = [];
+  let cur = '', q = false;
+  for (const ch of line) {
+    if (ch === '"') q = !q;
+    else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+const lines = readFileSync(join(inDir, 'hygdata_v41.csv'), 'utf8').split('\n');
+const header = parseCsvLine(lines[0]);
+const col = Object.fromEntries(header.map((h, i) => [h, i]));
+
+const stars = [];
+for (const line of lines.slice(1)) {
+  if (!line) continue;
+  const f = parseCsvLine(line);
+  if (f[col.id] === '0') continue; // the Sun
+  const mag = parseFloat(f[col.mag]);
+  if (!(mag <= MAG_LIMIT)) continue;
+  const ci = parseFloat(f[col.ci]);
+  stars.push([
+    +(parseFloat(f[col.ra]) * 15).toFixed(4),
+    +parseFloat(f[col.dec]).toFixed(4),
+    +mag.toFixed(2),
+    Number.isFinite(ci) ? +ci.toFixed(2) : null,
+    f[col.proper] || '',
+  ]);
+}
+stars.sort((a, b) => a[2] - b[2]); // brightest first
+writeFileSync(join(outDir, 'stars.json'), JSON.stringify({ fields: ['ra', 'dec', 'mag', 'ci', 'name'], stars }));
+
+// --- Constellations (d3-celestial). Longitudes are -180..180 => RA 0..360. ---
+const ra360 = (x) => +(((x % 360) + 360) % 360).toFixed(4);
+const names = JSON.parse(readFileSync(join(inDir, 'constellations.json'), 'utf8')).features;
+const lineData = JSON.parse(readFileSync(join(inDir, 'constellations.lines.json'), 'utf8')).features;
+const linesById = new Map(lineData.map((f) => [f.id, f.geometry.coordinates]));
+
+const constellations = names.map((f) => ({
+  id: f.id,
+  name: f.properties.en,
+  center: [ra360(f.geometry.coordinates[0]), f.geometry.coordinates[1]],
+  lines: (linesById.get(f.id) || []).map((seg) =>
+    seg.map(([lon, lat]) => [ra360(lon), lat])
+  ),
+}));
+writeFileSync(join(outDir, 'constellations.json'), JSON.stringify({ constellations }));
+
+console.log(`stars: ${stars.length}, constellations: ${constellations.length}`);

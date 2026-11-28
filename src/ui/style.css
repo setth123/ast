@@ -1,0 +1,87 @@
+:root {
+  --sky-bg: #05070D;
+  --star: #F2EEE6;
+  --constellation-line: #3A5A7A;
+  --label: #9FB3C8;
+  --accent: #E8B04A;
+}
+
+:root[data-theme="red"] {
+  --sky-bg: #000000;
+  --star: #FF4A3D;
+  --constellation-line: #6B1A14;
+  --label: #B8352B;
+  --accent: #FF6A5A;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--sky-bg);
+  overflow: hidden;
+  overscroll-behavior: none;
+  font-family: system-ui, sans-serif;
+}
+
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+#status {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: 16px;
+  right: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--label);
+  pointer-events: none;
+}
+
+#bar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+#bar button,
+#decl-label {
+  min-height: 48px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--constellation-line);
+  border-radius: 4px;
+  color: var(--label);
+  font: inherit;
+  font-size: 12px;
+}
+
+#bar button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+#decl {
+  width: 56px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--label);
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+}
