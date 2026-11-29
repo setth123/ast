@@ -1,4 +1,4 @@
-const CACHE = 'skymap-v3';
+const CACHE = 'skymap-v5';
 const SHELL = [
   './',
   'index.html',
@@ -7,6 +7,7 @@ const SHELL = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'data/constellations.json',
+  'data/messier.json',
   'data/stars.json',
   'src/main.js',
   'src/astro/astro.js',
@@ -14,10 +15,13 @@ const SHELL = [
   'src/astro/planets.js',
   'src/data/catalog.js',
   'src/location/location.js',
+  'src/search/describe.js',
+  'src/search/search.js',
   'src/sensors/orientation.js',
   'src/ui/labels.js',
   'src/ui/projection.js',
   'src/ui/skyview.js',
+  'src/ui/target.js',
   'src/ui/style.css',
 ];
 

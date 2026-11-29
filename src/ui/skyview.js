@@ -4,6 +4,7 @@ import { solarSystemBodies, topocentricMoonAltitude } from '../astro/planets.js'
 import { applyDeclination, smoothCamera } from '../sensors/orientation.js';
 import { labelMagLimit, tryPlace } from './labels.js';
 import { altAzToVector, makeCamera, pixelScale, project } from './projection.js';
+import { DEFAULT_INSETS, targetIndicator } from './target.js';
 
 const FOV_MIN = 10;
 const FOV_MAX = 120;
@@ -17,11 +18,15 @@ const azimuthOf = (v) => Math.atan2(v[0], v[1]) * DEG;
 const wrap180 = (x) => ((((x + 180) % 360) + 360) % 360) - 180;
 
 export class SkyView {
-  constructor(canvas, catalog, { lat, lon, date, az = 180, alt = 35, fov = 90 }) {
+  constructor(canvas, catalog, { lat, lon, date, az = 180, alt = 35, fov = 90, insets }) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.stars = catalog.stars;
     this.constellations = catalog.constellations;
+    this.messier = catalog.messier || [];
+    this.target = null; // {ref: {kind, index}, label}: the object being searched for
+    // Screen margins to keep clear of buttons; asked for at every draw as the UI can change.
+    this.insets = insets || (() => DEFAULT_INSETS);
     this.showLabels = true;
     this.lat = lat;
     this.lon = lon;
@@ -72,6 +77,7 @@ export class SkyView {
       const alt = b.id === 'moon' ? topocentricMoonAltitude(h.alt, b.dist) : h.alt;
       return { ...b, vector: altAzToVector(alt, h.az) };
     });
+    this.messierVectors = this.messier.map((m) => toVector(m.ra, m.dec));
     this.conData = this.constellations.map((c) => ({
       name: c.name,
       center: toVector(c.center[0], c.center[1]),
@@ -122,7 +128,121 @@ export class SkyView {
     this.drawBodies(cam, scale, cx, cy);
     this.drawHorizon(cam, scale, cx, cy);
     if (this.showLabels) this.drawLabels(cam, scale, cx, cy, w, h);
+    this.drawTarget(cam, scale, w, h);
     if (this.mode === 'sensor') this.drawCrosshair(cx, cy);
+  }
+
+  // --- Search target: a ring on the object when it is on screen, otherwise an arrow
+  // on the edge pointing the way to turn, with the angle still to go. ---
+  setTarget(ref, label) {
+    this.target = { ref, label };
+    if (this.mode === 'touch') this.lookAt(this.targetVector()); // sensor mode: the arrow guides you
+    else this.render();
+  }
+
+  clearTarget() {
+    this.target = null;
+    this.render();
+  }
+
+  // Current direction (unit vector) of anything the search can find, by its ref. It moves
+  // for the Moon and planets, and for everything with time.
+  vectorOf({ kind, index }) {
+    if (kind === 'star') return [this.vectors[index * 3], this.vectors[index * 3 + 1], this.vectors[index * 3 + 2]];
+    if (kind === 'constellation') return this.conData[index].center;
+    if (kind === 'body') return this.bodies[index].vector;
+    if (kind === 'messier') return this.messierVectors[index];
+    return null;
+  }
+
+  // Altitude in degrees (negative = below the horizon), or null if the ref is unknown.
+  altitudeOf(ref) {
+    const v = this.vectorOf(ref);
+    return v ? Math.asin(Math.max(-1, Math.min(1, v[2]))) * DEG : null;
+  }
+
+  targetVector() {
+    return this.target ? this.vectorOf(this.target.ref) : null;
+  }
+
+  // For the UI: where the target is right now, or null if there is none.
+  targetInfo() {
+    const v = this.targetVector();
+    if (!v) return null;
+    const altitude = Math.asin(Math.max(-1, Math.min(1, v[2]))) * DEG;
+    return { label: this.target.label, altitude, azimuth: (azimuthOf(v) + 360) % 360, belowHorizon: altitude < 0 };
+  }
+
+  // Drag mode only: turn the view to face a direction.
+  lookAt(v) {
+    this.az = (azimuthOf(v) + 360) % 360;
+    this.alt = Math.asin(Math.max(-1, Math.min(1, v[2]))) * DEG;
+    this.render();
+  }
+
+  // Where the target's ring and name go. {ind} only (no ring) when it is off screen and
+  // an arrow is used instead; null when there is no target.
+  targetMarker(cam, scale, w, h) {
+    const v = this.targetVector();
+    if (!v) return null;
+    const ind = targetIndicator(cam, v, scale, w, h, this.insets());
+    if (!ind.visible) return { ind };
+    const { ctx } = this;
+    const body = this.target.ref.kind === 'body' ? this.bodies[this.target.ref.index] : null;
+    const r = body ? this.bodyRadius(body, scale) + 8 : 14;
+    ctx.font = '600 12px system-ui, sans-serif';
+    const width = ctx.measureText(this.target.label).width;
+    // Name to the right of the ring; else to the left; else (a long name near the middle of a
+    // narrow screen) centred under it, kept on screen.
+    let textX = ind.x + r + 6, textY = ind.y;
+    if (textX + width > w - 8) {
+      textX = ind.x - r - 6 - width;
+      if (textX < 8) {
+        textX = Math.max(8, Math.min(w - 8 - width, ind.x - width / 2));
+        textY = ind.y + r + 14;
+      }
+    }
+    return { ind, r, width, textX, textY };
+  }
+
+  drawTarget(cam, scale, w, h) {
+    const marker = this.targetMarker(cam, scale, w, h);
+    if (!marker) return;
+    const { ctx, colors } = this;
+    const { ind } = marker;
+    ctx.strokeStyle = colors.accent;
+    ctx.fillStyle = colors.accent;
+    ctx.lineWidth = 1.5;
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 12px system-ui, sans-serif';
+
+    if (ind.visible) {
+      ctx.beginPath();
+      ctx.arc(ind.x, ind.y, marker.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Name beside the ring, on a dark backing so it stays readable over stars.
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = colors.bg;
+      ctx.fillRect(marker.textX - 3, marker.textY - 9, marker.width + 6, 18);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = colors.accent;
+      ctx.textAlign = 'left';
+      ctx.fillText(this.target.label, marker.textX, marker.textY);
+      return;
+    }
+
+    // Arrow: tip forward, base behind, then the angle left to turn just inside it.
+    const c = Math.cos(ind.angle), s = Math.sin(ind.angle);
+    const bx = ind.x - c * 7, by = ind.y - s * 7;
+    ctx.beginPath();
+    ctx.moveTo(ind.x + c * 9, ind.y + s * 9);
+    ctx.lineTo(bx - s * 7, by + c * 7);
+    ctx.lineTo(bx + s * 7, by - c * 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillText(`${Math.round(ind.separation)}°`, ind.x - c * 24, ind.y - s * 24);
   }
 
   // Lines below the horizon are dimmed, like the stars.
@@ -156,13 +276,22 @@ export class SkyView {
     const { ctx, colors, stars, vectors } = this;
     const placed = [];
     const inside = (x, y) => x > 8 && x < w - 8 && y > 8 && y < h - 8;
+    // The search target gets its own highlighted label (see drawTarget); skip the plain one.
+    const t = this.target && this.target.ref;
+    const isTarget = (kind, index) => Boolean(t) && t.kind === kind && t.index === index;
+    const marker = this.targetMarker(cam, scale, w, h); // keep other labels off the ring and its name
+    if (marker && marker.ind.visible) {
+      tryPlace(placed, { x: marker.ind.x - marker.r, y: marker.ind.y - marker.r, w: 2 * marker.r, h: 2 * marker.r });
+      tryPlace(placed, { x: marker.textX - 3, y: marker.textY - 9, w: marker.width + 6, h: 18 });
+    }
     ctx.textBaseline = 'middle';
     ctx.fillStyle = colors.label;
 
     ctx.font = '12px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    for (const b of this.bodies) { // Sun, Moon and planets first: they win collisions
-      if (b.vector[2] < 0) continue;
+    for (let bi = 0; bi < this.bodies.length; bi++) { // Sun, Moon and planets first: they win collisions
+      const b = this.bodies[bi];
+      if (b.vector[2] < 0 || isTarget('body', bi)) continue;
       const p = project(cam, b.vector, scale);
       if (!p) continue;
       const x = cx + p.x + this.bodyRadius(b, scale) + 6, y = cy + p.y;
@@ -172,7 +301,7 @@ export class SkyView {
     }
     const limit = labelMagLimit(this.fov);
     for (let i = 0; i < stars.length && stars[i].mag <= limit; i++) {
-      if (!stars[i].name || vectors[i * 3 + 2] < 0) continue;
+      if (!stars[i].name || vectors[i * 3 + 2] < 0 || isTarget('star', i)) continue;
       const p = project(cam, [vectors[i * 3], vectors[i * 3 + 1], vectors[i * 3 + 2]], scale);
       if (!p) continue;
       const x = cx + p.x + 8, y = cy + p.y;
@@ -184,8 +313,9 @@ export class SkyView {
     ctx.font = '13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
-    for (const c of this.conData) {
-      if (c.center[2] < 0.02) continue;
+    for (let ci = 0; ci < this.conData.length; ci++) {
+      const c = this.conData[ci];
+      if (c.center[2] < 0.02 || isTarget('constellation', ci)) continue;
       const p = project(cam, c.center, scale);
       if (!p) continue;
       const x = cx + p.x, y = cy + p.y;

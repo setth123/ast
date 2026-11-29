@@ -37,15 +37,34 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
 ## Khoảng cách và bố cục
 - Toàn màn hình là `SkyView`; UI chỉ gồm một thanh mỏng ở trên (giờ, địa điểm) và
   cụm nút nhỏ ở dưới (cảm biến/kéo tay, căn Polaris, nhãn on/off, độ lệch).
-- Hai nút nhỏ ở góc trên: giới thiệu/nguồn dữ liệu (trái), chế độ đỏ (phải).
+- Nút nhỏ ở góc trên: cột trái có giới thiệu/nguồn dữ liệu và tìm thiên thể (xếp dọc), cột phải
+  có chế độ đỏ. Dòng thông báo trạng thái nằm giữa hai cột (không đè lên nút).
 - Lề 16px, vùng chạm tối thiểu 48px. Chừa vùng an toàn (`env(safe-area-inset-*)`).
 - Thanh/nút nền trong suốt hoặc `#000000` ở độ mờ 40%, không đổ bóng.
 
 ## Component
 - Nút: biểu tượng SVG inline (không emoji), có `aria-label`.
 - Chỉ báo hướng: mũi tên/chữ N nhỏ cạnh la bàn, màu nhấn.
-- Không dialog trừ khi cần nhập tay tọa độ/độ lệch từ trường. Thanh trạng thái
-  trình duyệt: dùng `theme-color` tối và `display: standalone` trong manifest.
+- Dialog chỉ dùng khi cần nhập liệu hoặc đọc dài: nhập tay tọa độ, tìm thiên thể, giới thiệu.
+  Thanh trạng thái trình duyệt: dùng `theme-color` tối và `display: standalone` trong manifest.
+- Thanh cuộn, nút xóa của ô tìm kiếm, mũi tên của ô số: đều không dùng bản gốc của trình duyệt
+  (màu trắng, chói ở chế độ đỏ); tô bằng biến màu hoặc ẩn đi.
+
+## Tìm thiên thể
+- **Nút:** kính lúp 48×48, cột trái dưới nút "i", cùng kiểu nút góc.
+- **Hộp thoại:** ô gõ cao 48px chữ 16px (để Chrome không tự phóng to trang). Danh sách kết quả tối đa
+  8 mục, mỗi hàng cao tối thiểu 48px: tên 14px màu sao, dòng phụ 12px màu nhãn (loại, độ sáng, trạng
+  thái "trên trời, cao 40°" hoặc "dưới đường chân trời"; thêm "cần ống nhòm hoặc kính" khi độ sáng
+  lớn hơn 6). Gõ Enter chọn kết quả đầu; Esc đóng.
+- **Chip đích:** nằm ngay trên thanh nút dưới, viền và chữ màu nhấn, nền đen mờ 40%, nút xóa 48px.
+  Chữ dài tự xuống dòng, không cắt (tránh mất phần "dưới đường chân trời").
+- **Vòng khoanh:** nét 1,5px màu nhấn, bán kính 14px (đĩa hành tinh/Mặt Trời/Mặt Trăng: bán kính đĩa
+  cộng 8px), tên đích màu nhấn đậm 12px bên phải vòng; hết chỗ thì sang trái; vẫn hết chỗ thì nằm
+  giữa ngay dưới vòng. Tên có nền tối 70% để đọc được trên sao. Không hoạt ảnh.
+- **Mũi tên:** tam giác màu nhấn ở mép vùng an toàn, kèm số độ còn phải xoay (12px). Vùng an toàn
+  được đo từ vị trí thật của các nút (cột nút trên-trái, thanh dưới kể cả chip) cộng 18px, để mũi
+  tên không bao giờ nằm dưới nút hay chip.
+- Mọi màu lấy từ biến màu sẵn có; không có màu mới.
 
 ## Tránh
 Gradient tím-xanh, thẻ bo tròn có bóng, emoji làm icon, ánh sáng trắng chói,

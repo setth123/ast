@@ -51,8 +51,8 @@ html, body {
 #status {
   position: fixed;
   top: calc(max(8px, env(safe-area-inset-top)) + 52px);
-  left: 16px;
-  right: 16px;
+  left: 72px; /* between the two columns of corner buttons, not over them */
+  right: 72px;
   text-align: center;
   font-size: 12px;
   color: var(--label);
@@ -66,16 +66,67 @@ html, body {
   display: none;
 }
 
-#bar {
+/* Bottom area: the target chip (when searching) above the button bar. The containers let
+   touches through to the sky; only the controls themselves catch them. */
+#bottom {
   position: fixed;
   left: 16px;
   right: 16px;
   bottom: max(16px, env(safe-area-inset-bottom));
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+#bottom button,
+#bottom label {
+  pointer-events: auto;
+}
+
+#bar {
+  display: flex;
   flex-wrap: wrap; /* narrow phones: wrap instead of overflowing */
   justify-content: center;
   align-items: center;
   gap: 8px;
+}
+
+#target-chip {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 6px 0 6px 14px;
+  line-height: 1.35;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+#target-chip[hidden] {
+  display: none;
+}
+
+#target-text {
+  min-width: 0; /* a long name wraps onto a second line instead of being cut off */
+}
+
+#target-clear {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--accent);
 }
 
 #bar button,
@@ -193,8 +244,9 @@ dialog .row button {
   line-height: 1.5;
 }
 
-/* Corner buttons: about (left), red mode (right). */
+/* Corner buttons: about and search (left column), red mode (right). */
 #btn-about,
+#btn-search,
 #btn-red {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
@@ -211,6 +263,10 @@ dialog .row button {
 }
 
 #btn-about { left: 16px; }
+#btn-search {
+  left: 16px;
+  top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+}
 #btn-red { right: 16px; }
 
 #btn-red[aria-pressed="true"] {
@@ -233,4 +289,74 @@ input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* Search dialog */
+#search-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 8px;
+  padding: 0 8px;
+  background: transparent;
+  border: 1px solid var(--constellation-line);
+  border-radius: 4px;
+  color: var(--star);
+  font: inherit;
+  font-size: 16px; /* 16px stops Chrome zooming the page when the field is focused */
+  appearance: none;
+}
+
+/* The native clear button is white (glare in red mode); the keyboard can delete. */
+#search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+#search-results {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  max-height: min(52vh, 360px);
+  overflow-y: auto;
+  /* The native scrollbar is white (glare in red mode); use the palette. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--label) transparent;
+}
+
+#search-results button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--constellation-line);
+  color: var(--label);
+  font: inherit;
+}
+
+.result-name {
+  display: block;
+  font-size: 14px;
+  color: var(--star);
+}
+
+.result-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--label);
+}
+
+#search-empty {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--label);
+}
+
+#search-empty:empty {
+  display: none;
 }

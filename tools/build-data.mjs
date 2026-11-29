@@ -1,6 +1,6 @@
-// Builds data/stars.json and data/constellations.json from downloaded sources.
+// Builds data/stars.json, data/constellations.json and data/messier.json from downloaded sources.
 // Usage: node tools/build-data.mjs <dir containing hygdata_v41.csv,
-//        constellations.json, constellations.lines.json>
+//        constellations.json, constellations.lines.json, messier.json>
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -65,4 +65,17 @@ const constellations = names.map((f) => ({
 }));
 writeFileSync(join(outDir, 'constellations.json'), JSON.stringify({ constellations }));
 
-console.log(`stars: ${stars.length}, constellations: ${constellations.length}`);
+// --- Messier objects (d3-celestial). Same longitude convention; common names
+// get their typographic apostrophes replaced by ASCII ones so search can match them. ---
+const messier = JSON.parse(readFileSync(join(inDir, 'messier.json'), 'utf8')).features.map((f) => ({
+  id: f.id, // "M31"
+  desig: f.properties.desig, // "NGC 224"
+  name: (f.properties.alt || '').replace(/[\u00B4\u2019]/g, "'"), // "Andromeda"
+  type: f.properties.type, // gc, oc, s, ...
+  mag: f.properties.mag,
+  ra: ra360(f.geometry.coordinates[0]),
+  dec: f.geometry.coordinates[1],
+}));
+writeFileSync(join(outDir, 'messier.json'), JSON.stringify({ messier }));
+
+console.log(`stars: ${stars.length}, constellations: ${constellations.length}, messier: ${messier.length}`);

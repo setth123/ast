@@ -21,14 +21,24 @@
   <button id="btn-red" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ đỏ để bảo vệ mắt khi quan sát">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
   </button>
+  <button id="btn-search" type="button" aria-label="Tìm một thiên thể theo tên">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+  </button>
   <button id="info" type="button" aria-label="Vị trí và giờ hiện tại. Chạm để đổi vị trí"></button>
   <div id="status" role="status"></div>
+  <dialog id="search-dialog" aria-labelledby="search-title">
+    <h2 id="search-title">Tìm thiên thể</h2>
+    <input id="search-input" type="search" placeholder="Sirius, Orion, Jupiter, M31…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Tên thiên thể">
+    <ul id="search-results"></ul>
+    <p id="search-empty" role="status"></p>
+    <div class="row"><button type="button" id="search-close">Đóng</button></div>
+  </dialog>
   <dialog id="about-dialog" aria-labelledby="about-title">
     <h2 id="about-title">Sky Map</h2>
     <p>Bản đồ sao theo cảm biến, chạy offline. Sao tính theo tọa độ J2000, chưa bù tiến động (lệch khoảng 0,4°).</p>
     <p>Mặt Trời, Mặt Trăng, hành tinh: công thức của Paul Schlyter (sai số dưới 0,1° so với JPL Horizons).</p>
     <p>Sao: HYG Database v4.1 (CC BY-SA 4.0), github.com/astronexus/HYG-Database</p>
-    <p>Chòm sao: d3-celestial (BSD-3-Clause), github.com/ofrohn/d3-celestial</p>
+    <p>Chòm sao và vật thể Messier: d3-celestial (BSD-3-Clause), github.com/ofrohn/d3-celestial</p>
     <div class="row"><button type="button" id="about-close">Đóng</button></div>
   </dialog>
   <dialog id="loc-dialog" aria-labelledby="loc-title">
@@ -48,7 +58,14 @@
       </div>
     </form>
   </dialog>
-  <div id="bar">
+  <div id="bottom">
+    <div id="target-chip" hidden>
+      <span id="target-text"></span>
+      <button id="target-clear" type="button" aria-label="Xóa thiên thể đang tìm">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="bar">
     <button id="btn-mode" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ cảm biến">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5Z"/></svg>
       <span>Cảm biến</span>
@@ -64,6 +81,7 @@
     <label id="decl-label">Lệch
       <input id="decl" type="number" step="0.1" inputmode="decimal" aria-label="Độ lệch hướng so với Bắc thật, đơn vị độ">°
     </label>
+    </div>
   </div>
   <script type="module" src="src/main.js"></script>
 </body>

@@ -4,6 +4,8 @@ import { startOrientation } from './sensors/orientation.js';
 import {
   DEFAULT_LOCATION, validateLatLon, formatLocation, loadSavedLocation, saveLocation, getGpsPosition,
 } from './location/location.js';
+import { buildIndex, search } from './search/search.js';
+import { describeEntry, describeTarget } from './search/describe.js';
 import { SkyView } from './ui/skyview.js';
 
 // Optional URL overrides, handy for comparing against Stellarium:
@@ -16,9 +18,25 @@ const urlOverride = q.has('lat') && q.has('lon') && validateLatLon(num('lat'), n
 const saved = loadSavedLocation();
 const start = urlOverride ? { lat: num('lat'), lon: num('lon') } : saved || DEFAULT_LOCATION;
 
+// Margins the target arrow must stay inside, measured from where the buttons really are
+// (the left column of corner buttons, and the bottom area, which grows when the chip shows).
+// The arrow's tip reaches 9px past its anchor, so keep 18px clear of the controls.
+const ARROW_CLEARANCE = 18;
+function uiInsets() {
+  const searchBox = document.getElementById('btn-search').getBoundingClientRect();
+  const bottomBox = document.getElementById('bottom').getBoundingClientRect();
+  return {
+    left: 28,
+    right: 28,
+    top: Math.ceil(searchBox.bottom) + ARROW_CLEARANCE,
+    bottom: Math.ceil(window.innerHeight - bottomBox.top) + ARROW_CLEARANCE,
+  };
+}
+
 const canvas = document.getElementById('sky');
 const catalog = await loadCatalog();
 const view = new SkyView(canvas, catalog, {
+  insets: uiInsets,
   lat: start.lat,
   lon: start.lon,
   date: q.has('t') ? new Date(q.get('t')) : null,
@@ -138,6 +156,7 @@ function applyLocation(lat, lon, source) {
   saveLocation(lat, lon, source);
   showDeclination();
   updateInfo();
+  if (view.target) updateChip(); // the target's altitude depends on where you stand
 }
 
 const GPS_ERRORS = {
@@ -185,6 +204,84 @@ document.getElementById('loc-form').addEventListener('submit', (e) => {
   applyLocation(lat, lon, 'manual');
   dialog.close();
 });
+
+// --- Search for an object ---
+const searchDialog = document.getElementById('search-dialog');
+const searchInput = document.getElementById('search-input');
+const resultsEl = document.getElementById('search-results');
+const emptyEl = document.getElementById('search-empty');
+const chip = document.getElementById('target-chip');
+const chipText = document.getElementById('target-text');
+
+// view.bodies is rebuilt every few seconds but keeps its order and names, so one index will do.
+const searchIndex = buildIndex({ ...catalog, bodies: view.bodies });
+const records = { star: catalog.stars, constellation: catalog.constellations, messier: catalog.messier };
+const recordOf = (entry) => (entry.kind === 'body' ? view.bodies : records[entry.kind])[entry.ref.index];
+
+// Only textContent is used for anything derived from the query or the data.
+function renderResults() {
+  const query = searchInput.value.trim();
+  resultsEl.replaceChildren();
+  emptyEl.textContent = '';
+  if (!query) {
+    emptyEl.textContent = 'Gõ tên một sao, chòm sao, hành tinh hoặc vật thể Messier, ví dụ Sirius, Orion, Jupiter, M31.';
+    return;
+  }
+  const entries = search(searchIndex, query);
+  if (!entries.length) {
+    emptyEl.textContent = `Không tìm thấy "${query}". Gõ tên quốc tế. Tìm được: sao có tên riêng, chòm sao, Mặt Trời, Mặt Trăng, 5 hành tinh và Messier.`;
+    return;
+  }
+  for (const entry of entries) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const name = document.createElement('span');
+    name.className = 'result-name';
+    name.textContent = entry.label;
+    const sub = document.createElement('span');
+    sub.className = 'result-sub';
+    sub.textContent = describeEntry(entry, recordOf(entry), view.altitudeOf(entry.ref));
+    button.append(name, sub);
+    button.addEventListener('click', () => chooseTarget(entry));
+    const item = document.createElement('li');
+    item.append(button);
+    resultsEl.append(item);
+  }
+}
+
+// Shows or hides the chip, then redraws: the arrow keeps clear of the chip.
+function updateChip() {
+  const info = view.targetInfo();
+  chip.hidden = !info;
+  if (info) chipText.textContent = describeTarget(info);
+  view.render();
+}
+
+function chooseTarget(entry) {
+  view.setTarget(entry.ref, entry.label);
+  searchDialog.close();
+  updateChip();
+}
+
+document.getElementById('btn-search').addEventListener('click', () => {
+  searchInput.value = '';
+  renderResults();
+  searchDialog.showModal();
+  searchInput.focus();
+});
+searchInput.addEventListener('input', renderResults);
+searchInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const first = search(searchIndex, searchInput.value.trim(), 1)[0];
+  if (first) chooseTarget(first);
+});
+document.getElementById('search-close').addEventListener('click', () => searchDialog.close());
+document.getElementById('target-clear').addEventListener('click', () => {
+  view.clearTarget();
+  updateChip();
+});
+setInterval(() => { if (view.target) updateChip(); }, 5000); // altitude changes as the sky turns
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
