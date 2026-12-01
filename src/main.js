@@ -5,7 +5,12 @@ import {
   DEFAULT_LOCATION, validateLatLon, formatLocation, loadSavedLocation, saveLocation, getGpsPosition,
 } from './location/location.js';
 import { buildIndex, search } from './search/search.js';
-import { describeEntry, describeTarget } from './search/describe.js';
+import { describeEntry, describeEvents, describeTarget } from './search/describe.js';
+import { bodyEvents } from './astro/events.js';
+import { nightSummary } from './astro/night.js';
+import { tonightModel } from './ui/tonight.js';
+import { clampDays, composeOffset, formatOffset } from './ui/timeshift.js';
+import { formatMag } from './search/describe.js';
 import { SkyView } from './ui/skyview.js';
 
 // Optional URL overrides, handy for comparing against Stellarium:
@@ -24,11 +29,12 @@ const start = urlOverride ? { lat: num('lat'), lon: num('lon') } : saved || DEFA
 const ARROW_CLEARANCE = 18;
 function uiInsets() {
   const searchBox = document.getElementById('btn-search').getBoundingClientRect();
+  const tonightBox = document.getElementById('btn-tonight').getBoundingClientRect();
   const bottomBox = document.getElementById('bottom').getBoundingClientRect();
   return {
     left: 28,
     right: 28,
-    top: Math.ceil(searchBox.bottom) + ARROW_CLEARANCE,
+    top: Math.ceil(Math.max(searchBox.bottom, tonightBox.bottom)) + ARROW_CLEARANCE,
     bottom: Math.ceil(window.innerHeight - bottomBox.top) + ARROW_CLEARANCE,
   };
 }
@@ -86,18 +92,12 @@ function setSensor(on) {
     view.useSensor(false);
   }
   modeBtn.setAttribute('aria-pressed', String(on));
+  if (view.target) updateChip(); // the chip's "Căn" button only exists in sensor mode
 }
 modeBtn.addEventListener('click', () => setSensor(!stopSensor));
 setSensor(true); // sensor first; falls back to drag mode if no data arrives
 
-alignBtn.addEventListener('click', () => {
-  const result = view.alignToStar('Polaris');
-  if (!result) return say('Bật chế độ cảm biến trước khi căn chỉnh.');
-  if (result.error === 'below-horizon') return say('Sao Bắc Đẩu đang dưới đường chân trời ở vị trí này.');
-  if (result.error === 'too-high') return say('Hạ điện thoại xuống gần phương ngang rồi căn lại.');
-  showDeclination();
-  say(`Đã căn theo Polaris: lệch ${result.declination.toFixed(1)}° (đổi ${result.delta.toFixed(1)}°)`);
-});
+// (The align button and the chip's "Căn" button are wired below, with the search target they work on.)
 
 // Labels on/off, remembered between visits.
 const labelsBtn = document.getElementById('btn-labels');
@@ -145,11 +145,58 @@ const lonInput = document.getElementById('loc-lon');
 const locError = document.getElementById('loc-error');
 
 function updateInfo() {
-  const time = view.now().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  infoBtn.textContent = `${formatLocation(view.lat, view.lon)} · ${time}`;
+  infoBtn.textContent = formatLocation(view.lat, view.lon);
 }
 updateInfo();
-setInterval(updateInfo, 20000);
+
+// --- Clock and time travel ---
+const clockBtn = document.getElementById('clock');
+const clockTime = document.getElementById('clock-time');
+const clockShift = document.getElementById('clock-shift');
+const timePanel = document.getElementById('time-panel');
+const timeLabel = document.getElementById('time-label');
+const timeSlider = document.getElementById('time-slider');
+let dayShift = 0; // whole days added by the day buttons; the slider adds -24h..+24h on top
+
+function updateClock() {
+  const offsetMin = Math.round(view.timeOffsetMs / 60000);
+  const d = view.now();
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+  clockTime.textContent = offsetMin === 0 ? time : `${time} ${date}`;
+  clockShift.textContent = formatOffset(offsetMin);
+  clockBtn.classList.toggle('shifted', offsetMin !== 0);
+  timeLabel.textContent = offsetMin === 0 ? 'Đang xem giờ hiện tại' : `Đang xem: ${time} ngày ${date} (${formatOffset(offsetMin)} so với bây giờ)`;
+}
+updateClock();
+setInterval(updateClock, 20000);
+
+function applyTimeOffset() {
+  view.setTimeOffset(composeOffset(dayShift, Number(timeSlider.value)) * 60000);
+  updateClock();
+  if (view.target) updateChip(); // the target's altitude depends on the time
+}
+
+// Dragging the slider fires many events a second: redo the sky at most once per frame.
+let timeFrame = 0;
+timeSlider.addEventListener('input', () => {
+  if (timeFrame) return;
+  timeFrame = requestAnimationFrame(() => { timeFrame = 0; applyTimeOffset(); });
+});
+const shiftDays = (n) => () => { dayShift = clampDays(dayShift + n); applyTimeOffset(); };
+document.getElementById('time-day-back').addEventListener('click', shiftDays(-1));
+document.getElementById('time-day-fwd').addEventListener('click', shiftDays(1));
+document.getElementById('time-week-fwd').addEventListener('click', shiftDays(7));
+document.getElementById('time-reset').addEventListener('click', () => {
+  dayShift = 0;
+  timeSlider.value = 0;
+  applyTimeOffset();
+});
+clockBtn.addEventListener('click', () => {
+  timePanel.hidden = !timePanel.hidden;
+  clockBtn.setAttribute('aria-expanded', String(!timePanel.hidden));
+  view.render(); // the bottom area changed size: keep the target arrow clear of it
+});
 
 function applyLocation(lat, lon, source) {
   view.setLocation(lat, lon);
@@ -212,6 +259,8 @@ const resultsEl = document.getElementById('search-results');
 const emptyEl = document.getElementById('search-empty');
 const chip = document.getElementById('target-chip');
 const chipText = document.getElementById('target-text');
+const chipEvents = document.getElementById('target-events');
+const chipAlign = document.getElementById('target-align');
 
 // view.bodies is rebuilt every few seconds but keeps its order and names, so one index will do.
 const searchIndex = buildIndex({ ...catalog, bodies: view.bodies });
@@ -250,10 +299,45 @@ function renderResults() {
 }
 
 // Shows or hides the chip, then redraws: the arrow keeps clear of the chip.
+// Times in the device's time zone, like the clock. Day note: "" same day as the displayed moment, else mai / hôm qua / dd/mm.
+const clockText = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const dateText = (ms) => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const localDay = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+function dayNote(ms) {
+  const diff = Math.round((localDay(ms) - localDay(view.now().getTime())) / 86400000);
+  return diff === 0 ? '' : diff === 1 ? 'mai' : diff === -1 ? 'hôm qua' : dateText(ms);
+}
+
+// Rise / highest point / set of the target over the next 24 hours. The search is the slow part, so
+// it is remembered per target, place and half-hour; the wording is rebuilt every time.
+let eventsCache = { key: null, events: null };
+function targetEvents() {
+  const { kind, index } = view.target.ref;
+  const bucket = Math.floor(view.now().getTime() / (30 * 60000));
+  const key = `${kind}:${index}:${view.lat}:${view.lon}:${bucket}`;
+  if (eventsCache.key !== key) {
+    const spec = kind === 'body' ? { body: view.bodies[index].id }
+      : kind === 'star' ? { ra: catalog.stars[index].ra, dec: catalog.stars[index].dec }
+      : kind === 'messier' ? { ra: catalog.messier[index].ra, dec: catalog.messier[index].dec }
+      : { ra: catalog.constellations[index].center[0], dec: catalog.constellations[index].center[1] };
+    const start = bucket * 30 * 60000;
+    eventsCache = { key, events: bodyEvents(spec, view.lat, view.lon, start, start + 24 * 3600000) };
+  }
+  return eventsCache.events;
+}
+
 function updateChip() {
   const info = view.targetInfo();
   chip.hidden = !info;
-  if (info) chipText.textContent = describeTarget(info);
+  chipAlign.hidden = !(info && view.alignAvailable());
+  if (info) {
+    chipText.textContent = describeTarget(info);
+    // Leave out events that already happened a while ago (the cached search starts up to 30 minutes back).
+    const ev = targetEvents(), floor = view.now().getTime() - 10 * 60000;
+    chipEvents.textContent = describeEvents({
+      ...ev, rises: ev.rises.filter((t) => t >= floor), sets: ev.sets.filter((t) => t >= floor), maxima: ev.maxima.filter((m) => m.t >= floor),
+    }, clockText, dayNote);
+  }
   view.render();
 }
 
@@ -262,6 +346,108 @@ function chooseTarget(entry) {
   searchDialog.close();
   updateChip();
 }
+
+// --- Tonight ---
+const tonightDialog = document.getElementById('tonight-dialog');
+const tonightTitle = document.getElementById('tonight-title');
+const tonightBody = document.getElementById('tonight-body');
+
+function renderTonight() {
+  if (!tonightDialog.open) return;
+  const model = tonightModel(nightSummary(view.now().getTime(), view.lat, view.lon), clockText, dateText);
+  tonightTitle.textContent = model.title;
+  const nodes = [];
+  const text = (tag, content, className) => { const el = document.createElement(tag); el.textContent = content; if (className) el.className = className; return el; };
+  nodes.push(text('p', model.intro, 'tonight-intro'));
+  for (const section of model.sections) {
+    nodes.push(text('h3', section.heading));
+    for (const line of section.lines) nodes.push(text('p', line));
+  }
+  if (model.planets.length) {
+    nodes.push(text('h3', 'Hành tinh'));
+    const list = document.createElement('ul');
+    list.id = 'tonight-planets';
+    for (const p of model.planets) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append(text('span', p.name, 'result-name'), text('span', p.sub, 'result-sub'));
+      const index = view.bodies.findIndex((b) => b.id === p.id);
+      button.addEventListener('click', () => { tonightDialog.close(); chooseTarget({ ref: { kind: 'body', index }, label: p.name }); });
+      const item = document.createElement('li');
+      if (!p.visible) item.className = 'dim';
+      item.append(button);
+      list.append(item);
+    }
+    nodes.push(list);
+  }
+  tonightBody.replaceChildren(...nodes);
+}
+
+document.getElementById('btn-tonight').addEventListener('click', () => {
+  tonightBody.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Đang tính…' }));
+  tonightDialog.showModal();
+  setTimeout(renderTonight, 30); // let the dialog appear first: the summary takes a moment on a phone
+});
+document.getElementById('tonight-close').addEventListener('click', () => tonightDialog.close());
+
+// --- Align the compass on a bright object ---
+const alignDialog = document.getElementById('align-dialog');
+const alignList = document.getElementById('align-list');
+const alignMessage = document.getElementById('align-message');
+
+function alignSub(c) {
+  const where = `cao ${Math.round(c.alt)}°, hướng ${Math.round(c.az) % 360}°`;
+  if (c.isMoon) return `Mặt Trăng · ${where}`;
+  return `${c.isPlanet ? 'Hành tinh' : 'Sao'} · độ sáng ${formatMag(c.mag)} · ${where}`;
+}
+
+function renderAlign() {
+  alignList.replaceChildren();
+  alignMessage.textContent = '';
+  if (view.mode !== 'sensor') { alignMessage.textContent = 'Bật chế độ cảm biến trước khi căn chỉnh.'; return; }
+  if (view.timeOffsetMs !== 0) { alignMessage.textContent = 'Về giờ hiện tại trước khi căn chỉnh (đang xem bầu trời giờ khác).'; return; }
+  const candidates = view.alignmentCandidates();
+  if (!candidates.length) {
+    alignMessage.textContent = 'Chưa có vật thể sáng nào ở độ cao phù hợp (từ 8° đến 70°). Thử khi trời tối hơn, hoặc nhập độ lệch bằng tay ở ô "Lệch".';
+    return;
+  }
+  for (const c of candidates) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const name = document.createElement('span'); name.className = 'result-name'; name.textContent = c.label;
+    const sub = document.createElement('span'); sub.className = 'result-sub'; sub.textContent = alignSub(c);
+    button.append(name, sub);
+    button.addEventListener('click', () => {
+      alignDialog.close();
+      chooseTarget({ ref: c.ref, label: c.label });
+      say(`Hướng mặt sau điện thoại vào ${c.label}, xoay theo mũi tên, rồi bấm "Căn" ở khung dưới.`, 9000);
+    });
+    const item = document.createElement('li');
+    item.append(button);
+    alignList.append(item);
+  }
+}
+
+alignBtn.addEventListener('click', () => { renderAlign(); alignDialog.showModal(); });
+document.getElementById('align-close').addEventListener('click', () => alignDialog.close());
+
+function alignError(r) {
+  switch (r.error) {
+    case 'no-sensor': return 'Chưa có dữ liệu cảm biến. Bật chế độ cảm biến và đợi giây lát.';
+    case 'time-shifted': return 'Về giờ hiện tại trước khi căn chỉnh (đang xem bầu trời giờ khác).';
+    case 'below-horizon': return 'Vật thể đang quá thấp hoặc dưới đường chân trời. Chọn vật thể khác.';
+    case 'too-high': return 'Quá cao để căn (trên 70°). Hạ điện thoại xuống hoặc chọn vật thể thấp hơn.';
+    case 'altitude-mismatch': return `Độ cao chưa khớp: điện thoại ở ${Math.round(r.camAlt)}°, vật thể ở ${Math.round(r.targetAlt)}°. Nâng hoặc hạ điện thoại tới vật thể rồi bấm "Căn".`;
+    default: return 'Chọn một vật thể để căn chỉnh.';
+  }
+}
+
+chipAlign.addEventListener('click', () => {
+  const result = view.alignToTarget();
+  if (result.error) return say(alignError(result), 8000);
+  showDeclination();
+  say(`Đã căn theo ${result.label}: lệch ${result.declination.toFixed(1)}° (đổi ${result.delta.toFixed(1)}°)`);
+});
 
 document.getElementById('btn-search').addEventListener('click', () => {
   searchInput.value = '';

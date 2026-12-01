@@ -21,10 +21,18 @@
   <button id="btn-red" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ đỏ để bảo vệ mắt khi quan sát">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
   </button>
+  <button id="btn-tonight" type="button" aria-label="Tối nay có gì: tóm tắt đêm, Mặt Trăng và hành tinh">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 7v2.5M5.2 11.2l1.5 1.5M18.8 11.2l-1.5 1.5"/></svg>
+  </button>
   <button id="btn-search" type="button" aria-label="Tìm một thiên thể theo tên">
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
   </button>
-  <button id="info" type="button" aria-label="Vị trí và giờ hiện tại. Chạm để đổi vị trí"></button>
+  <div id="topbar">
+    <button id="info" type="button" aria-label="Vị trí quan sát. Chạm để đổi vị trí"></button>
+    <button id="clock" type="button" aria-expanded="false" aria-controls="time-panel" aria-label="Giờ đang xem. Chạm để dịch giờ, xem bầu trời lúc khác">
+      <span id="clock-time"></span><span id="clock-shift"></span>
+    </button>
+  </div>
   <div id="status" role="status"></div>
   <dialog id="search-dialog" aria-labelledby="search-title">
     <h2 id="search-title">Tìm thiên thể</h2>
@@ -32,6 +40,19 @@
     <ul id="search-results"></ul>
     <p id="search-empty" role="status"></p>
     <div class="row"><button type="button" id="search-close">Đóng</button></div>
+  </dialog>
+  <dialog id="align-dialog" aria-labelledby="align-title">
+    <h2 id="align-title">Căn chỉnh hướng</h2>
+    <p id="align-help">Chọn một vật thể sáng đang trên trời. Xoay điện thoại theo mũi tên cho tới khi mặt sau hướng đúng vào nó, rồi bấm "Căn" trên khung dưới. La bàn điện thoại hay lệch; căn xong bản đồ sẽ khớp bầu trời thật.</p>
+    <ul id="align-list"></ul>
+    <p id="align-message" role="status"></p>
+    <div class="row"><button type="button" id="align-close">Đóng</button></div>
+  </dialog>
+  <dialog id="tonight-dialog" aria-labelledby="tonight-title">
+    <h2 id="tonight-title">Tối nay</h2>
+    <div id="tonight-body"></div>
+    <p id="tonight-note">Giờ theo đồng hồ máy. Chạm vào một hành tinh để được dẫn tới nó.</p>
+    <div class="row"><button type="button" id="tonight-close">Đóng</button></div>
   </dialog>
   <dialog id="about-dialog" aria-labelledby="about-title">
     <h2 id="about-title">Sky Map</h2>
@@ -60,19 +81,30 @@
   </dialog>
   <div id="bottom">
     <div id="target-chip" hidden>
-      <span id="target-text"></span>
+      <div id="target-body"><span id="target-text"></span><span id="target-events"></span></div>
+      <button id="target-align" type="button" hidden aria-label="Căn chỉnh la bàn theo thiên thể này: hướng mặt sau điện thoại vào nó rồi bấm"><span>Căn</span></button>
       <button id="target-clear" type="button" aria-label="Xóa thiên thể đang tìm">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+    </div>
+    <div id="time-panel" hidden>
+      <div id="time-label"></div>
+      <input id="time-slider" type="range" min="-1440" max="1440" step="5" value="0" aria-label="Dịch giờ so với bây giờ, từ trừ 24 giờ đến cộng 24 giờ">
+      <div class="row">
+        <button type="button" id="time-day-back">−1 ngày</button>
+        <button type="button" id="time-day-fwd">+1 ngày</button>
+        <button type="button" id="time-week-fwd">+1 tuần</button>
+        <button type="button" id="time-reset">Về hiện tại</button>
+      </div>
     </div>
     <div id="bar">
     <button id="btn-mode" type="button" aria-pressed="false" aria-label="Bật hoặc tắt chế độ cảm biến">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5Z"/></svg>
       <span>Cảm biến</span>
     </button>
-    <button id="btn-align" type="button" aria-label="Căn chỉnh hướng: hướng mặt sau điện thoại vào sao Bắc Đẩu rồi bấm">
+    <button id="btn-align" type="button" aria-label="Căn chỉnh la bàn theo một vật thể sáng đang trên trời">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
-      <span>Căn Polaris</span>
+      <span>Căn chỉnh</span>
     </button>
     <button id="btn-labels" type="button" aria-pressed="true" aria-label="Hiện hoặc ẩn tên sao và tên chòm sao">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12.5V5h7.5l8 8-7.5 7.5Z"/><circle cx="8" cy="9" r="1"/></svg>

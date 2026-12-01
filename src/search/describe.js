@@ -56,3 +56,22 @@ export function describeTarget(info) {
   if (info.belowHorizon) return `${info.label} · dưới đường chân trời (${Math.round(info.altitude).toString().replace('-', '−')}°)`;
   return `${info.label} · cao ${Math.round(info.altitude)}° · hướng ${Math.round(info.azimuth) % 360}°`;
 }
+
+// The line of rise / highest point / set times shown on the target chip.
+// ev: result of bodyEvents() over the next 24 hours ({h0, rises, sets, maxima, alwaysUp, neverUp}).
+// fmt(ms) -> "22:14"; dayNote(ms) -> "" for the same day as the displayed moment, else "mai", "hôm qua", "28/11"
+// (appended after the time: "lặn 09:05 mai").
+export function describeEvents(ev, fmt, dayNote = () => '') {
+  if (ev.neverUp) return 'không mọc trong 24 giờ tới';
+  const note = (t) => { const n = dayNote(t); return n ? ` ${n}` : ''; };
+  const items = [];
+  for (const t of ev.rises) items.push({ t, text: `mọc ${fmt(t)}${note(t)}` });
+  for (const t of ev.sets) items.push({ t, text: `lặn ${fmt(t)}${note(t)}` });
+  for (const m of ev.maxima) {
+    if (m.alt >= (ev.h0 ?? -1)) items.push({ t: m.t, text: `cao nhất ${fmt(m.t)}${note(m.t)} (${Math.round(m.alt)}°)` });
+  }
+  items.sort((a, b) => a.t - b.t);
+  const parts = items.map((i) => i.text);
+  if (ev.alwaysUp) parts.unshift('luôn trên đường chân trời trong 24 giờ tới');
+  return parts.join(' · ');
+}

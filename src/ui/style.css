@@ -32,20 +32,49 @@ html, body {
   touch-action: none;
 }
 
-#info {
+/* Top bar: location and clock as two buttons side by side. */
+#topbar {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  /* Stay between the two columns of corner buttons (each 64px from its edge) on any screen width. */
+  max-width: calc(100vw - 136px);
+}
+
+#info,
+#clock {
   min-height: 48px;
-  padding: 0 14px;
+  padding: 0 8px;
   background: rgba(0, 0, 0, 0.4);
-  border: none;
+  border: 1px solid transparent;
   border-radius: 4px;
   color: var(--label);
   font: inherit;
   font-size: 12px;
   white-space: nowrap;
+}
+
+#info {
+  min-width: 0; /* a narrow screen shortens the coordinates with an ellipsis instead of overflowing */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#clock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Looking at another moment than now: the clock turns to the accent colour so it cannot be missed. */
+#clock.shifted {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 #status {
@@ -112,8 +141,95 @@ html, body {
   display: none;
 }
 
-#target-text {
+/* Time-travel panel, above the button bar. */
+#time-panel {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--constellation-line);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--label);
+  pointer-events: auto;
+}
+
+#time-panel[hidden] {
+  display: none;
+}
+
+#time-panel .row {
+  display: flex;
+  gap: 4px;
+}
+
+#time-panel .row button {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 2px;
+  background: transparent;
+  border: 1px solid var(--constellation-line);
+  border-radius: 4px;
+  color: var(--label);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* The native slider track is light grey (glare in red mode); draw it from the palette. */
+#time-slider {
+  width: 100%;
+  height: 48px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+#time-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--constellation-line);
+  border-radius: 2px;
+}
+
+#time-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  background: var(--accent);
+  border: none;
+  border-radius: 50%;
+}
+
+#target-body {
+  display: flex;
+  flex-direction: column;
   min-width: 0; /* a long name wraps onto a second line instead of being cut off */
+}
+
+#target-events {
+  color: var(--label); /* rise / highest point / set times: secondary to the name and position */
+}
+
+#target-events:empty {
+  display: none;
+}
+
+#target-align {
+  flex: none;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 8px;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--accent);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 #target-clear {
@@ -247,6 +363,7 @@ dialog .row button {
 /* Corner buttons: about and search (left column), red mode (right). */
 #btn-about,
 #btn-search,
+#btn-tonight,
 #btn-red {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
@@ -268,14 +385,18 @@ dialog .row button {
   top: calc(max(8px, env(safe-area-inset-top)) + 56px);
 }
 #btn-red { right: 16px; }
+#btn-tonight {
+  right: 16px;
+  top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+}
 
 #btn-red[aria-pressed="true"] {
   color: var(--accent);
 }
 
-/* The browser's default focus ring is white/blue; keep it inside the palette. */
-button:focus-visible,
-input:focus-visible {
+/* The browser's default focus ring is white/blue; keep it inside the palette. Applies to every element:
+   scrollable lists are keyboard-focusable too, and a dialog may put its first focus on one. */
+:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -313,7 +434,8 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
 }
 
-#search-results {
+#search-results,
+#align-list {
   list-style: none;
   margin: 0 0 8px;
   padding: 0;
@@ -324,7 +446,9 @@ input[type="number"]::-webkit-outer-spin-button {
   scrollbar-color: var(--label) transparent;
 }
 
-#search-results button {
+#search-results button,
+#tonight-planets button,
+#align-list button {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -350,13 +474,67 @@ input[type="number"]::-webkit-outer-spin-button {
   color: var(--label);
 }
 
-#search-empty {
+#search-empty,
+#align-message {
   margin: 0 0 8px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--label);
 }
 
-#search-empty:empty {
+#search-empty:empty,
+#align-message:empty {
   display: none;
+}
+
+/* "Tối nay có gì?" dialog */
+#tonight-body {
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+  scrollbar-width: thin; /* the native scrollbar is white: glare in red mode */
+  scrollbar-color: var(--label) transparent;
+}
+
+#tonight-body h3 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+#tonight-body p {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--star);
+}
+
+#tonight-body .tonight-intro {
+  margin-bottom: 0;
+}
+
+#tonight-planets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#tonight-planets .dim .result-name {
+  color: var(--label);
+}
+
+#tonight-note {
+  margin: 8px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--label);
+}
+
+#align-help {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--label);
 }

@@ -5,13 +5,13 @@ import { applyDeclination, smoothCamera } from '../sensors/orientation.js';
 import { labelMagLimit, tryPlace } from './labels.js';
 import { altAzToVector, makeCamera, pixelScale, project } from './projection.js';
 import { DEFAULT_INSETS, targetIndicator } from './target.js';
+import { alignButtonVisible, checkAlignment, rankAlignCandidates } from './align.js';
 
 const FOV_MIN = 10;
 const FOV_MAX = 120;
 const MAG_FAINTEST = 6;
 const RECOMPUTE_MS = 10000; // the sky turns 15 deg/hour; 10 s is ~0.04 deg
 const SENSOR_SMOOTHING = 0.25; // 0..1, higher = follows the sensor faster
-const ALIGN_MAX_ALT = 70; // above this, azimuth is too unstable to align on
 
 const DEG = 180 / Math.PI;
 const azimuthOf = (v) => Math.atan2(v[0], v[1]) * DEG;
@@ -31,6 +31,7 @@ export class SkyView {
     this.lat = lat;
     this.lon = lon;
     this.fixedDate = date || null; // null = follow the clock
+    this.timeOffsetMs = 0; // time travel: how far the displayed sky is from "now"
     this.az = az;
     this.alt = alt;
     this.fov = fov; // degrees across the smaller screen dimension
@@ -65,7 +66,7 @@ export class SkyView {
   // Star and constellation positions in the horizontal frame; only changes
   // with time/location.
   recompute() {
-    const jd = julianDate(this.fixedDate || new Date());
+    const jd = julianDate(this.now());
     const toVector = (ra, dec) => {
       const { alt, az } = equatorialToHorizontal(ra, dec, this.lat, this.lon, jd);
       return altAzToVector(alt, az);
@@ -94,8 +95,16 @@ export class SkyView {
     this.render();
   }
 
+  // The moment being displayed: the clock (or the fixed URL time) plus any time-travel offset.
   now() {
-    return this.fixedDate || new Date();
+    return new Date((this.fixedDate ? this.fixedDate.getTime() : Date.now()) + this.timeOffsetMs);
+  }
+
+  // Show the sky `ms` milliseconds after (or before) now. 0 = the real sky.
+  setTimeOffset(ms) {
+    this.timeOffsetMs = ms;
+    this.recompute();
+    this.render();
   }
 
   setLocation(lat, lon) {
@@ -364,23 +373,48 @@ export class SkyView {
     this.requestRender();
   }
 
-  // The user points the phone at a known star; make the view agree with it by
-  // adjusting the declination (azimuth offset) setting.
-  // Returns {declination, delta}, {error}, or null if not in sensor mode yet.
-  alignToStar(name) {
-    if (this.mode !== 'sensor' || !this.sensorCam) return null;
-    const i = this.stars.findIndex((s) => s.name === name);
-    if (i < 0) return { error: 'unknown' };
-    const star = [this.vectors[i * 3], this.vectors[i * 3 + 1], this.vectors[i * 3 + 2]];
-    if (star[2] < 0.05) return { error: 'below-horizon' };
-    const f = this.camera().f;
-    if (Math.abs(f[2]) > Math.sin(ALIGN_MAX_ALT / DEG)) return { error: 'too-high' };
-
-    const delta = wrap180(azimuthOf(star) - azimuthOf(f));
-    const declination = wrap180(getDeclination(this.lat, this.lon, this.now()) + delta);
+  // The user points the phone at the current target; make the view agree with it by adjusting the
+  // declination (azimuth offset) setting. Returns {declination, delta, label} or {error}:
+  // 'no-target' | 'no-sensor' | 'time-shifted' | 'below-horizon' | 'too-high' | 'altitude-mismatch'.
+  alignToTarget() {
+    if (!this.target) return { error: 'no-target' };
+    if (this.mode !== 'sensor' || !this.sensorCam) return { error: 'no-sensor' };
+    // The sky on screen is not the real one while time-travelling: aligning now would skew the compass.
+    if (this.timeOffsetMs !== 0) return { error: 'time-shifted' };
+    const check = checkAlignment(this.camera().f, this.targetVector());
+    if (check.error) return check;
+    const declination = wrap180(getDeclination(this.lat, this.lon, this.now()) + check.delta);
     setManualDeclination(declination);
     this.render();
-    return { declination, delta };
+    return { declination, delta: check.delta, label: this.target.label };
+  }
+
+  // Should the chip offer its "Căn" button right now?
+  alignAvailable() {
+    const info = this.targetInfo();
+    return alignButtonVisible({ sensorOn: this.mode === 'sensor', timeOffsetMs: this.timeOffsetMs, targetAlt: info ? info.altitude : null });
+  }
+
+  // Named stars bright enough to align on, plus Polaris (dimmer, but fixed in the north).
+  alignStarIndexes() {
+    this.alignStars ??= this.stars.flatMap((s, i) => (s.name && (s.mag <= 1.6 || s.name === 'Polaris') ? [i] : []));
+    return this.alignStars;
+  }
+
+  // Good things to point the phone at right now: [{ref, label, mag, alt, az, isMoon?}].
+  alignmentCandidates() {
+    const sunIndex = this.bodies.findIndex((b) => b.id === 'sun');
+    const items = [];
+    const add = (ref, label, mag, extra) => {
+      const v = this.vectorOf(ref);
+      items.push({ ref, label, mag, alt: Math.asin(Math.max(-1, Math.min(1, v[2]))) * DEG, az: (azimuthOf(v) + 360) % 360, ...extra });
+    };
+    this.bodies.forEach((b, index) => {
+      if (b.id === 'sun') return; // never point at the Sun
+      add({ kind: 'body', index }, b.name, b.id === 'moon' ? -12.7 : b.mag, { isMoon: b.id === 'moon', isPlanet: b.id !== 'moon' });
+    });
+    for (const index of this.alignStarIndexes()) add({ kind: 'star', index }, this.stars[index].name, this.stars[index].mag, { isPolaris: this.stars[index].name === 'Polaris' });
+    return rankAlignCandidates(items, this.altitudeOf({ kind: 'body', index: sunIndex }));
   }
 
   drawStars(cam, scale, cx, cy, w, h) {

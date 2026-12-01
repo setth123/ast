@@ -1,4 +1,4 @@
-const CACHE = 'skymap-v5';
+const CACHE = 'skymap-v9';
 const SHELL = [
   './',
   'index.html',
@@ -12,6 +12,8 @@ const SHELL = [
   'src/main.js',
   'src/astro/astro.js',
   'src/astro/declination.js',
+  'src/astro/events.js',
+  'src/astro/night.js',
   'src/astro/planets.js',
   'src/data/catalog.js',
   'src/location/location.js',
@@ -20,8 +22,11 @@ const SHELL = [
   'src/sensors/orientation.js',
   'src/ui/labels.js',
   'src/ui/projection.js',
+  'src/ui/align.js',
   'src/ui/skyview.js',
+  'src/ui/timeshift.js',
   'src/ui/target.js',
+  'src/ui/tonight.js',
   'src/ui/style.css',
 ];
 

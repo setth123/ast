@@ -38,11 +38,11 @@ Thêm vào sau `<ĐỊA-CHỈ>` để cố định vị trí, giờ và hướng
 
 | ID | Mục tiêu | Các bước | Kết quả mong đợi | Pass/Fail |
 |---|---|---|---|---|
-| TC-01 | Mở app lần đầu | Mở `<ĐỊA-CHỈ>` trên điện thoại | Nền tối, hiện sao, thanh trên cùng hiện tọa độ và giờ, hai nút nhỏ ở hai góc trên, bốn nút ở dưới | |
+| TC-01 | Mở app lần đầu | Mở `<ĐỊA-CHỈ>` trên điện thoại | Nền tối, hiện sao, thanh trên cùng có hai nút liền kề (tọa độ và giờ), bốn nút nhỏ ở các góc trên (hai cột), bốn nút ở dưới | |
 | TC-02 | Lấy vị trí GPS | Lần đầu mở, bấm Cho phép khi Chrome hỏi vị trí | Thông báo "Vị trí GPS: …", tọa độ trên cùng khớp nơi bạn đứng (sai vài km là bình thường) | |
 | TC-03 | Bản đồ đi theo điện thoại | Chế độ Cảm biến đang sáng. Giơ điện thoại, mặt sau hướng lên trời, xoay và ngẩng chậm | Bản đồ xoay theo mượt, không giật mạnh. Có vòng tròn ngắm ở giữa. Quay về hướng Bắc thì chữ N ở gần giữa, Đông ở bên phải | |
 | TC-04 | Hướng đúng với bầu trời thật | Tìm một vật thể dễ thấy (Mặt Trăng, sao Kim, Orion, Bắc Đẩu). Hướng điện thoại vào nó | Vật thể đó nằm gần tâm ngắm (lệch dưới khoảng 10° là chấp nhận được khi chưa căn chỉnh) | |
-| TC-05 | Căn chỉnh theo sao Bắc Đẩu | Tìm Polaris ngoài trời. Hướng mặt sau điện thoại vào nó, bấm "Căn Polaris" | Thông báo "Đã căn theo Polaris: lệch …°", ô "Lệch" đổi số, bản đồ dịch để Polaris về tâm. Sau đó các sao khác khớp hơn | |
+| TC-05 | Căn chỉnh theo một vật thể sáng (nút "Căn Polaris" cũ đã đổi) | Ngoài trời, bấm "Căn chỉnh", chọn một vật thể đang thấy (Mặt Trăng, hành tinh, sao sáng; chi tiết ở `tonight-planner-testcases.md`), xoay điện thoại theo mũi tên cho mặt sau hướng vào nó, bấm "Căn" trên khung dưới | Thông báo "Đã căn theo …: lệch …°", ô "Lệch" đổi số, bản đồ dịch để vật thể về tâm. Sau đó các sao khác khớp hơn | |
 | TC-06 | Nhập tay độ lệch | Gõ số (vd 5) vào ô "Lệch" rồi bấm ra ngoài | Bản đồ xoay quanh trục thẳng đứng đúng khoảng đó, giá trị được nhớ khi mở lại | |
 | TC-07 | Chuyển sang kéo tay | Bấm nút "Cảm biến" để tắt. Kéo một ngón, pinch hai ngón | Nút hết sáng, mất vòng ngắm, kéo xoay được, pinch zoom được. Hướng nhìn tiếp tục từ chỗ vừa quay, không nhảy | |
 | TC-08 | Bật lại cảm biến | Bấm "Cảm biến" lần nữa | Bản đồ lại theo điện thoại. Kéo ngón tay không còn đổi hướng | |
@@ -66,7 +66,7 @@ Thêm vào sau `<ĐỊA-CHỈ>` để cố định vị trí, giờ và hướng
 | ID | Mục tiêu | Các bước | Kết quả mong đợi | Pass/Fail |
 |---|---|---|---|---|
 | TC-18 | Nhập tay vị trí | Chạm dòng tọa độ trên cùng. Nhập vĩ độ 10.8, kinh độ 106.7, bấm Lưu | Hộp thoại đóng, thanh trên đổi thành "10.80°N 106.70°E", bầu trời đổi theo | |
-| TC-19 | Bán cầu Nam | Nhập vĩ độ -33.87, kinh độ 151.21 | Hiển thị "33.87°S 151.21°E". Bấm "Căn Polaris" thì báo Polaris dưới đường chân trời. Mở U6 trên máy tính để kiểm tra Polaris ở London | |
+| TC-19 | Bán cầu Nam | Nhập vĩ độ -33.87, kinh độ 151.21 | Hiển thị "33.87°S 151.21°E". Mở "Căn chỉnh" thì Polaris không còn trong danh sách gợi ý (nó dưới đường chân trời ở bán cầu Nam). Mở U6 trên máy tính để kiểm tra Polaris ở London | |
 | TC-20 | Nhập sai | Thử lần lượt: vĩ độ 91, kinh độ -181, để trống, gõ chữ | Không lưu được, vị trí cũ giữ nguyên, có báo lỗi của trình duyệt hoặc của app, không treo | |
 | TC-21 | Từ chối quyền vị trí | Vào Cài đặt trang web, chặn Vị trí, xóa dữ liệu trang rồi mở lại | Thông báo bị từ chối, đang dùng Hà Nội, hướng dẫn chạm vào tọa độ để nhập tay. Dùng nhập tay vẫn bình thường | |
 | TC-22 | Vị trí nhập tay được giữ | Nhập tay một vị trí, đóng hẳn app, mở lại (GPS vẫn được phép) | Vẫn là vị trí đã nhập tay, không bị GPS ghi đè | |
@@ -94,8 +94,8 @@ Thêm vào sau `<ĐỊA-CHỈ>` để cố định vị trí, giờ và hướng
 |---|---|---|---|---|
 | TC-35 | Cảm biến bị chặn | Cài đặt trang web, chặn "Cảm biến chuyển động", mở lại | Sau khoảng 3 giây có thông báo không nhận được dữ liệu, nút "Cảm biến" tắt, kéo tay vẫn dùng được | |
 | TC-36 | Máy không có cảm biến | Mở trên máy tính | Cùng thông báo trên sau khoảng 3 giây, chuyển sang kéo bằng chuột. Lăn chuột để zoom | |
-| TC-37 | Căn chỉnh khi cảm biến tắt | Tắt "Cảm biến", bấm "Căn Polaris" | Thông báo "Bật chế độ cảm biến trước khi căn chỉnh" | |
-| TC-38 | Căn chỉnh khi hướng quá cao | Bật cảm biến, hướng điện thoại gần thẳng lên trời, bấm "Căn Polaris" | Thông báo "Hạ điện thoại xuống gần phương ngang rồi căn lại" | |
+| TC-37 | Căn chỉnh khi cảm biến tắt | Tắt "Cảm biến", bấm "Căn chỉnh" | Hộp thoại không có danh sách, chỉ ghi "Bật chế độ cảm biến trước khi căn chỉnh" | |
+| TC-38 | Căn chỉnh khi hướng quá cao | Bật cảm biến, chọn một vật thể từ "Căn chỉnh", hướng điện thoại gần thẳng lên trời (trên 70°), bấm "Căn" | Thông báo "Quá cao để căn (trên 70°)…", độ lệch không đổi | |
 | TC-39 | Độ lệch cực đoan | Gõ vào "Lệch": 180, -180, 720, rồi chữ "abc" | Không treo. Số lớn chỉ xoay bản đồ. Chữ thì coi là 0 | |
 | TC-40 | Ngẩng thẳng lên, hướng xuống đất | Bật cảm biến, hướng điện thoại thẳng lên thiên đỉnh, rồi thẳng xuống đất | Bản đồ vẫn vẽ, không giật loạn, không lỗi. Hướng xuống đất thấy phần dưới đường chân trời mờ | |
 | TC-41 | Giới hạn zoom | Pinch ra và vào hết cỡ | Dừng ở khoảng 10° (rất gần) và 120° (rất xa), không đảo ngược | |
@@ -135,7 +135,7 @@ Thêm vào sau `<ĐỊA-CHỈ>` để cố định vị trí, giờ và hướng
 1. **Chuẩn bị.** Mở Chrome trên điện thoại, vào địa chỉ app. Khi Chrome hỏi quyền Vị trí thì bấm Cho phép. Mở thêm Stellarium (hoặc Google Sky Map) để có chỗ so sánh.
 2. **Cầm điện thoại đúng cách.** Giơ điện thoại lên như đang chụp ảnh bầu trời: mặt sau hướng về phía bạn muốn nhìn. Vòng tròn hổ phách ở giữa màn hình là hướng mặt sau điện thoại đang chỉ.
 3. **Hiệu chuẩn la bàn trước khi thử hướng.** Cầm điện thoại, vẽ chữ số 8 trong không khí vài lần, tránh xa vật kim loại, xe cộ, loa. Cảm biến la bàn rất dễ bị nhiễu.
-4. **Căn chỉnh.** Tìm sao Bắc Đẩu (Polaris, ở hướng Bắc, độ cao bằng vĩ độ nơi bạn đứng, khoảng 21° ở Hà Nội). Hướng mặt sau điện thoại vào nó, bấm "Căn Polaris".
+4. **Căn chỉnh.** Tìm sao Bắc Đẩu (Polaris, ở hướng Bắc, độ cao bằng vĩ độ nơi bạn đứng, khoảng 21° ở Hà Nội). Hoặc dễ hơn: bấm "Căn chỉnh", chọn Mặt Trăng hay một hành tinh sáng đang thấy, hướng mặt sau điện thoại vào nó, bấm "Căn" trên khung dưới.
 5. **Các test dùng địa chỉ có đuôi `?lat=...`** (U1 đến U6): làm trên **máy tính**. Mở địa chỉ app, gõ thêm phần đuôi vào thanh địa chỉ, nhấn Enter. Nhớ: giờ trong đuôi (`t=`) là giờ UTC, chậm hơn giờ Việt Nam 7 tiếng.
 6. **Ghi kết quả.** Điền **Pass** nếu đúng như cột "Kết quả mong đợi". Điền **Fail** nếu sai, và ghi kèm: làm bước nào, thấy gì, điện thoại gì, chụp màn hình nếu được.
 7. **Nếu bản đồ lệch so với bầu trời thật:** đó có thể là giới hạn của la bàn điện thoại (lệch vài đến chục độ). Thử hiệu chuẩn lại và căn chỉnh theo Polaris trước khi kết luận là lỗi (TC-04, TC-05).
