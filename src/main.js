@@ -7,11 +7,17 @@ import {
 import { buildIndex, search } from './search/search.js';
 import { describeEntry, describeEvents, describeTarget } from './search/describe.js';
 import { bodyEvents } from './astro/events.js';
-import { nightSummary } from './astro/night.js';
+import { moonIsWaxing, nightSummary } from './astro/night.js';
+import { bodyCard, messierCard, meteorCard, starCard } from './ui/cards.js';
 import { tonightModel } from './ui/tonight.js';
-import { clampDays, composeOffset, formatOffset } from './ui/timeshift.js';
+import { MAX_OFFSET_MIN, clampDays, composeOffset, formatOffset, splitOffset } from './ui/timeshift.js';
+import { activeShowers, moonAtPeak, peaksBetween } from './astro/meteors.js';
+import { skyEvents } from './astro/sky-events.js';
+import { describeActiveShower, eventRows, nearestPeak } from './ui/events-list.js';
+import { loadFlag, saveFlag } from './ui/prefs.js';
 import { formatMag } from './search/describe.js';
 import { SkyView } from './ui/skyview.js';
+import { loadMilkyWay } from './ui/milkyway.js';
 
 // Optional URL overrides, handy for comparing against Stellarium:
 // ?lat=..&lon=..&t=2026-11-26T14:00:00Z&az=..&alt=..&fov=..
@@ -99,17 +105,37 @@ setSensor(true); // sensor first; falls back to drag mode if no data arrives
 
 // (The align button and the chip's "Căn" button are wired below, with the search target they work on.)
 
-// Labels on/off, remembered between visits.
-const labelsBtn = document.getElementById('btn-labels');
-function setLabels(on) {
-  view.setLabels(on);
-  labelsBtn.setAttribute('aria-pressed', String(on));
-  try { localStorage.setItem('labels', on ? '1' : '0'); } catch { /* ignore */ }
+// Layers: on/off switches, remembered between visits. (The key 'labels' was already used by the old
+// "Nhãn" button, so people keep their choice.)
+let hapticsOn = true;
+const hapticsSupported = 'vibrate' in navigator;
+view.onAimed = () => { if (hapticsOn && hapticsSupported) navigator.vibrate(40); };
+const layerSwitches = [
+  { key: 'labels', id: 'sw-labels', apply: (on) => view.setLabels(on) },
+  { key: 'lines', id: 'sw-lines', apply: (on) => view.setLines(on) },
+  { key: 'milkyway', id: 'sw-milkyway', apply: (on) => view.setMilkyWay(on) },
+  { key: 'haptics', id: 'sw-haptics', apply: (on) => { hapticsOn = on; } },
+];
+for (const sw of layerSwitches) {
+  const el = document.getElementById(sw.id);
+  const set = (on) => { el.setAttribute('aria-checked', String(on)); sw.apply(on); };
+  set(loadFlag(sw.key, true));
+  el.addEventListener('click', () => { const next = el.getAttribute('aria-checked') !== 'true'; set(next); saveFlag(sw.key, next); });
 }
-let labelsOn = true;
-try { labelsOn = localStorage.getItem('labels') !== '0'; } catch { /* default on */ }
-setLabels(labelsOn);
-labelsBtn.addEventListener('click', () => setLabels(labelsBtn.getAttribute('aria-pressed') !== 'true'));
+if (!hapticsSupported) {
+  const el = document.getElementById('sw-haptics');
+  el.disabled = true;
+  document.getElementById('haptics-note').textContent = 'Trình duyệt này không hỗ trợ rung.';
+}
+// The glow needs its data file and DecompressionStream; without either the switch says so and stays off.
+loadMilkyWay().then((grid) => view.setMilkyWayGrid(grid)).catch(() => {
+  const el = document.getElementById('sw-milkyway');
+  el.disabled = true;
+  document.getElementById('milkyway-note').textContent = 'Không tải được dữ liệu Dải Ngân Hà trên trình duyệt này.';
+});
+const layersDialog = document.getElementById('layers-dialog');
+document.getElementById('btn-layers').addEventListener('click', () => layersDialog.showModal());
+document.getElementById('layers-close').addEventListener('click', () => layersDialog.close());
 
 // Red mode keeps the eyes dark-adapted. The saved choice is applied in index.html
 // before first paint; this keeps the canvas, button and browser bar in sync.
@@ -261,10 +287,11 @@ const chip = document.getElementById('target-chip');
 const chipText = document.getElementById('target-text');
 const chipEvents = document.getElementById('target-events');
 const chipAlign = document.getElementById('target-align');
+const chipInfo = document.getElementById('target-info');
 
 // view.bodies is rebuilt every few seconds but keeps its order and names, so one index will do.
 const searchIndex = buildIndex({ ...catalog, bodies: view.bodies });
-const records = { star: catalog.stars, constellation: catalog.constellations, messier: catalog.messier };
+const records = { star: catalog.stars, constellation: catalog.constellations, messier: catalog.messier, meteor: catalog.meteors };
 const recordOf = (entry) => (entry.kind === 'body' ? view.bodies : records[entry.kind])[entry.ref.index];
 
 // Only textContent is used for anything derived from the query or the data.
@@ -319,6 +346,7 @@ function targetEvents() {
     const spec = kind === 'body' ? { body: view.bodies[index].id }
       : kind === 'star' ? { ra: catalog.stars[index].ra, dec: catalog.stars[index].dec }
       : kind === 'messier' ? { ra: catalog.messier[index].ra, dec: catalog.messier[index].dec }
+      : kind === 'meteor' ? { ra: catalog.meteors[index].ra, dec: catalog.meteors[index].dec }
       : { ra: catalog.constellations[index].center[0], dec: catalog.constellations[index].center[1] };
     const start = bucket * 30 * 60000;
     eventsCache = { key, events: bodyEvents(spec, view.lat, view.lon, start, start + 24 * 3600000) };
@@ -329,7 +357,8 @@ function targetEvents() {
 function updateChip() {
   const info = view.targetInfo();
   chip.hidden = !info;
-  chipAlign.hidden = !(info && view.alignAvailable());
+  chipAlign.hidden = !(info && view.alignAvailable() && view.target.ref.kind !== 'meteor'); // nothing to point the phone at in a radiant
+  chipInfo.hidden = !(info && view.target.ref.kind !== 'constellation'); // a constellation has no card
   if (info) {
     chipText.textContent = describeTarget(info);
     // Leave out events that already happened a while ago (the cached search starts up to 30 minutes back).
@@ -346,6 +375,54 @@ function chooseTarget(entry) {
   searchDialog.close();
   updateChip();
 }
+
+// --- Information card (star, Sun/Moon/planet, Messier object) ---
+const cardDialog = document.getElementById('card-dialog');
+const cardRows = document.getElementById('card-rows');
+let starInfoPromise = null; // data/starinfo.json is fetched the first time a star card opens
+function loadStarInfo() {
+  starInfoPromise ??= fetch('data/starinfo.json')
+    .then((r) => { if (!r.ok) throw new Error(`starinfo ${r.status}`); return r.json(); })
+    .then((d) => d.info)
+    .catch((e) => { starInfoPromise = null; throw e; });
+  return starInfoPromise;
+}
+
+async function cardFor({ kind, index }) {
+  if (kind === 'star') return starCard(catalog.stars[index], (await loadStarInfo())[index], catalog.constellations);
+  if (kind === 'body') return bodyCard(view.bodies[index], { waxing: moonIsWaxing(view.now().getTime()) });
+  if (kind === 'meteor') {
+    const shower = catalog.meteors[index], peak = nearestPeak(shower, view.now().getTime());
+    return meteorCard(shower, peak, moonAtPeak(shower, peak, view.lat, view.lon), dateText);
+  }
+  return messierCard(catalog.messier[index]);
+}
+
+chipInfo.addEventListener('click', async () => {
+  if (!view.target) return;
+  let card;
+  try { card = await cardFor(view.target.ref); } catch { return say('Chưa tải được dữ liệu của sao này. Thử lại khi có mạng.', 6000); }
+  document.getElementById('card-title').textContent = card.title;
+  document.getElementById('card-kind').textContent = card.kind;
+  document.getElementById('card-note').textContent = card.note;
+  cardRows.replaceChildren(...card.rows.flatMap(([label, value]) => [
+    Object.assign(document.createElement('dt'), { textContent: label }),
+    Object.assign(document.createElement('dd'), { textContent: value }),
+  ]));
+  cardDialog.showModal();
+});
+document.getElementById('card-close').addEventListener('click', () => cardDialog.close());
+
+// A tap on a star or planet makes it the target without moving the sky; the chip's (i) opens its card.
+view.onTap = (pick) => {
+  if (!pick) return;
+  const label = pick.label || `Sao độ sáng ${formatMag(pick.mag)}`;
+  view.setTarget(pick.ref, label, { center: false });
+  updateChip();
+};
+
+// Wording helpers shared by "Tối nay" and the events list: device time zone, like the clock.
+const eventCtx = { time: clockText, date: dateText, moon: (shower, ms) => moonAtPeak(shower, ms, view.lat, view.lon) };
 
 // --- Tonight ---
 const tonightDialog = document.getElementById('tonight-dialog');
@@ -380,6 +457,24 @@ function renderTonight() {
     }
     nodes.push(list);
   }
+  const active = activeShowers(catalog.meteors, view.now().getTime()).sort((a, b) => b.zhr - a.zhr);
+  if (active.length) {
+    nodes.push(text('h3', 'Mưa sao băng đang hoạt động'));
+    const list = document.createElement('ul');
+    list.id = 'tonight-meteors';
+    for (const shower of active) {
+      const peak = nearestPeak(shower, view.now().getTime());
+      const row = describeActiveShower(shower, peak, moonAtPeak(shower, peak, view.lat, view.lon), eventCtx);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append(text('span', row.name, 'result-name'), text('span', row.sub, 'result-sub'));
+      button.addEventListener('click', () => { tonightDialog.close(); chooseTarget({ ref: { kind: 'meteor', index: catalog.meteors.indexOf(shower) }, label: shower.name }); });
+      const item = document.createElement('li');
+      item.append(button);
+      list.append(item);
+    }
+    nodes.push(list);
+  }
   tonightBody.replaceChildren(...nodes);
 }
 
@@ -389,6 +484,66 @@ document.getElementById('btn-tonight').addEventListener('click', () => {
   setTimeout(renderTonight, 30); // let the dialog appear first: the summary takes a moment on a phone
 });
 document.getElementById('tonight-close').addEventListener('click', () => tonightDialog.close());
+
+// --- Upcoming events: Moon phases, equinoxes and solstices, oppositions, greatest elongations, conjunctions, meteor peaks ---
+const eventsDialog = document.getElementById('events-dialog');
+const eventsList = document.getElementById('events-list');
+
+// Shows the sky at an absolute moment by setting the time-travel offset; false when it is more than a year away.
+function jumpToTime(ms) {
+  const real = view.now().getTime() - view.timeOffsetMs; // the real moment (or the fixed URL time)
+  const minutes = Math.round((ms - real) / 60000);
+  if (Math.abs(minutes) > MAX_OFFSET_MIN) return false;
+  const { days, sliderMin } = splitOffset(minutes);
+  dayShift = days;
+  timeSlider.value = sliderMin;
+  timePanel.hidden = false;
+  clockBtn.setAttribute('aria-expanded', 'true');
+  applyTimeOffset();
+  return true;
+}
+
+function renderEvents() {
+  const from = view.now().getTime() - view.timeOffsetMs, to = from + 365 * 86400000;
+  const rows = eventRows(skyEvents(from, to), peaksBetween(catalog.meteors, from, to), eventCtx);
+  const items = [];
+  let month = null;
+  for (const row of rows) {
+    if (row.month !== month) {
+      month = row.month;
+      const head = document.createElement('li');
+      head.className = 'group';
+      head.textContent = month;
+      items.push(head);
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    for (const [cls, content] of [['result-name', row.title], ['result-sub', row.sub]]) {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = content;
+      button.append(span);
+    }
+    button.addEventListener('click', () => {
+      if (!jumpToTime(row.t)) return say('Sự kiện này xa hơn một năm, không dịch giờ tới được.', 6000);
+      eventsDialog.close();
+      if (row.shower) chooseTarget({ ref: { kind: 'meteor', index: catalog.meteors.indexOf(row.shower) }, label: row.shower.name });
+      say(`Đang xem bầu trời lúc: ${row.title}`, 6000);
+    });
+    const item = document.createElement('li');
+    item.append(button);
+    items.push(item);
+  }
+  eventsList.replaceChildren(...items);
+}
+
+document.getElementById('tonight-events').addEventListener('click', () => {
+  tonightDialog.close();
+  eventsList.replaceChildren(Object.assign(document.createElement('li'), { className: 'group', textContent: 'Đang tính…' }));
+  eventsDialog.showModal();
+  setTimeout(renderEvents, 30); // let the dialog appear first: a year of events takes a moment on a phone
+});
+document.getElementById('events-close').addEventListener('click', () => eventsDialog.close());
 
 // --- Align the compass on a bright object ---
 const alignDialog = document.getElementById('align-dialog');

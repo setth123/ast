@@ -1,12 +1,12 @@
 // Name search over everything the app can point at. Pure functions: no DOM.
 //
 // An entry is {kind, label, mag, ref, keys}:
-//   kind  'body' | 'constellation' | 'star' | 'messier'
+//   kind  'body' | 'constellation' | 'star' | 'messier' | 'meteor'
 //   ref   {kind, index}: index into the array that was passed to buildIndex
 //   mag   brightness (smaller = brighter) or null when it varies / does not apply
 //   keys  the normalised strings the entry can be found by
 
-const KIND_RANK = { body: 0, constellation: 1, star: 2, messier: 3 };
+const KIND_RANK = { body: 0, constellation: 1, star: 2, messier: 3, meteor: 4 };
 
 // Lower-case, strip accents, keep only letters and digits separated by single spaces.
 // "Ptolemy´s  Cluster" -> "ptolemy s cluster", "NGC 224" -> "ngc 224".
@@ -29,7 +29,7 @@ function makeKey(text) {
 
 // Entries for stars with a proper name, constellations, solar-system bodies and Messier
 // objects. Each argument is optional.
-export function buildIndex({ stars = [], constellations = [], bodies = [], messier = [] } = {}) {
+export function buildIndex({ stars = [], constellations = [], bodies = [], messier = [], meteors = [] } = {}) {
   const entries = [];
   const add = (kind, label, mag, index, names) => {
     const keys = names.filter(Boolean).map(makeKey).filter((k) => k.norm);
@@ -40,6 +40,7 @@ export function buildIndex({ stars = [], constellations = [], bodies = [], messi
   constellations.forEach((c, i) => add('constellation', c.name, null, i, [c.name]));
   stars.forEach((s, i) => { if (s.name) add('star', s.name, s.mag, i, [s.name]); });
   messier.forEach((m, i) => add('messier', m.name ? `${m.id} ${m.name}` : m.id, m.mag, i, [m.id, m.desig, m.name]));
+  meteors.forEach((m, i) => add('meteor', m.name, null, i, [m.name, m.id])); // the radiant of a shower, found by its name or IMO code
   return entries;
 }
 

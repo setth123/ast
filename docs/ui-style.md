@@ -36,7 +36,7 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
 
 ## Khoảng cách và bố cục
 - Toàn màn hình là `SkyView`; UI chỉ gồm một thanh mỏng ở trên (địa điểm và giờ, hai nút liền kề) và
-  cụm nút nhỏ ở dưới (cảm biến/kéo tay, căn chỉnh, nhãn on/off, độ lệch).
+  cụm nút nhỏ ở dưới (cảm biến/kéo tay, căn chỉnh, lớp, độ lệch).
 - Nút nhỏ ở góc trên: cột trái có giới thiệu/nguồn dữ liệu và tìm thiên thể (xếp dọc), cột phải
   có chế độ đỏ và "Tối nay" (xếp dọc, hai cột cao bằng nhau). Dòng thông báo trạng thái nằm giữa hai cột (không đè lên nút).
 - Lề 16px, vùng chạm tối thiểu 48px. Chừa vùng an toàn (`env(safe-area-inset-*)`).
@@ -92,6 +92,58 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
 - **Chip đích:** dòng thứ hai 12px màu nhãn "mọc … · cao nhất … (…°) · lặn …", ghi chú ngày ("mai", "hôm
   qua", dd/mm) viết sau giờ không có ngoặc; "luôn trên đường chân trời trong 24 giờ tới" hoặc "không mọc
   trong 24 giờ tới" cho trường hợp đặc biệt. Chữ dài tự xuống dòng.
+
+## Lớp hiển thị và rung
+- **Nút "Lớp"** (thanh nút dưới, thay nút "Nhãn" cũ): biểu tượng SVG ba lớp xếp chồng, chữ "Lớp" 12px; mở hộp
+  thoại công tắc.
+- **Hàng công tắc:** cao tối thiểu 48px, đường kẻ dưới mảnh màu đường chòm sao; tên 14px màu sao bên trái (kèm dòng
+  ghi chú 12px màu nhãn khi cần), công tắc bên phải: rãnh 40×22 viền màu đường chòm sao và núm tròn cùng màu khi tắt,
+  viền và núm màu nhấn (núm dịch sang phải) khi bật; vẽ bằng biến màu vì ô chọn gốc của trình duyệt màu trắng.
+  Dùng `role="switch"` và `aria-checked`. Công tắc không dùng được (vd trình duyệt không hỗ trợ rung) mờ đi và ghi
+  lý do.
+- **Các công tắc:** "Tên sao, chòm sao, hành tinh" (khóa lưu cũ `labels`, nên lựa chọn của người dùng được giữ),
+  "Đường nối chòm sao" (`lines`), "Dải Ngân Hà" (`milkyway`), "Rung khi ngắm trúng" (`haptics`). Mặc định đều bật.
+- **Dải Ngân Hà:** vẽ dưới đường nối và sao, bằng màu nhãn (`--label`, nên chế độ đỏ tự thành đỏ) với độ trong suốt tối
+  đa 0,3 ở lõi, giảm dần ra mép; phần dưới đường chân trời nhân 0,35 như sao. Ghi chú trong hộp thoại: "Chỉ thấy được
+  bằng mắt ở nơi tối, xa đèn thành phố." Trình duyệt thiếu `DecompressionStream` hoặc tải lỗi: công tắc mờ đi, ghi lý do.
+- **Rung:** một nhịp 40 ms khi tâm ngắm đi vào trong 1,5° quanh đích; chỉ rung lại sau khi đã lệch quá 4° (trễ để
+  la bàn rung nhẹ không làm điện thoại rung liên tục). Không rung khi vừa chọn đích mà điện thoại đã hướng đúng, khi
+  đang xem giờ khác, khi đích dưới đường chân trời, hoặc không có đích.
+
+## Chạm chọn và thẻ thông tin
+- **Chạm một sao hoặc hành tinh** trên bản đồ: chọn làm đích (vòng khoanh, chip) mà **không xoay bản đồ**. Chạm chỗ
+  trống không làm gì (đích cũ giữ nguyên). Kéo, pinch, nhấn giữ lâu hơn 0,5 giây không chọn. Vật thể Messier không
+  vẽ trên bản đồ nên chỉ chọn bằng tìm kiếm.
+- **Vùng chạm theo độ sáng:** bán kính 30px cho sao sáng (độ sáng 0 trở lên), giảm dần tới 12px cho sao mờ
+  (4,5 trở xuống), vì bầu trời đông (khoảng một sao mỗi 22px khi nhìn 70°) mà đầu ngón tay rộng. Hai vật cách
+  nhau trong 8px thì chọn vật sáng hơn.
+- **Nút ⓘ trên chip:** 48px, cùng kiểu nút xóa (viền không, màu nhấn), biểu tượng chữ i trong vòng tròn, nằm trước
+  nút "Căn". Ẩn khi đích là chòm sao (không có thẻ).
+- **Thẻ thông tin** (hộp thoại): tên 14px màu nhấn; dòng loại 12px chữ hoa, giãn chữ 1px, màu nhãn; các hàng hai cột
+  (nhãn 12px màu nhãn, giá trị 14px màu sao, được xuống dòng); ghi chú 12px màu nhãn; nút Đóng 48px. Danh sách hàng
+  cuộn được khi màn hình thấp, thanh cuộn theo bảng màu.
+- **Nội dung:** sao (ký hiệu Bayer/Flamsteed, chòm sao, độ sáng, khoảng cách năm ánh sáng hoặc "chưa rõ", loại sao,
+  độ trưng, ghi chú "ánh sáng bạn đang thấy đã rời sao này cách đây..."); Mặt Trăng (pha, khoảng cách km, góc cách
+  Mặt Trời); Mặt Trời (khoảng cách, cảnh báo không nhìn trực tiếp); hành tinh (khoảng cách, thời gian ánh sáng,
+  độ sáng, góc cách Mặt Trời, phần được chiếu sáng); Messier (mã, độ sáng, kích thước, có cần dụng cụ không).
+
+## Mưa sao băng và sự kiện sắp tới
+- **Điểm phóng trên bản đồ:** ký hiệu 6 nhánh (3 đường thẳng cắt nhau tại tâm) bán kính 9px, nét 1,5px, màu nhấn, kèm
+  tên 12px bên phải; chỉ vẽ cho mưa **đang hoạt động** tại thời điểm đang xem (theo khoảng hoạt động của IMO); mờ còn
+  0,35 khi dưới đường chân trời như sao. Không hoạt ảnh. Khi điểm phóng là đích, vòng khoanh và tên của đích thay phần
+  tên thường.
+- **Điểm phóng là một loại đích:** tìm được bằng ô tìm kiếm (tên hoặc mã IMO như "GEM"), có vòng khoanh, mũi tên dẫn,
+  dòng giờ mọc/lặn và thẻ ⓘ. Không có nút "Căn" (không có vật nào để chĩa điện thoại vào).
+- **Hộp thoại "Tối nay":** thêm mục "Mưa sao băng đang hoạt động" dưới danh sách hành tinh (sắp theo ZHR giảm dần);
+  mỗi hàng cao tối thiểu 48px, cùng kiểu hàng hành tinh: tên 14px, dòng phụ 12px "ZHR · đỉnh dd/mm · Trăng sáng x%,
+  nhận xét". Chạm hàng: chọn điểm phóng làm đích. Cuối hộp thoại là hàng hai nút 48px: "Sự kiện sắp tới…" và "Đóng".
+- **Hộp thoại "Sự kiện sắp tới":** danh sách 12 tháng kể từ bây giờ (giờ thật, không phải giờ đang xem), cuộn được,
+  thanh cuộn theo bảng màu; tiêu đề tháng 12px chữ hoa giãn chữ 1px màu nhãn; mỗi sự kiện một hàng cao tối thiểu 48px
+  (tên 14px, dòng phụ 12px gồm ngày giờ và mô tả). Chạm một sự kiện: dịch thời gian tới lúc đó (mở bảng thời gian,
+  nút "Về hiện tại" quay lại); với đỉnh mưa sao băng thì chọn thêm điểm phóng làm đích. Mưa sao băng ghi ngày, không
+  ghi giờ, kèm "(có thể lệch khoảng 1 ngày)".
+- **Thẻ điểm phóng:** hoạt động, đỉnh, số sao băng mỗi giờ (ZHR), tốc độ, vị trí điểm phóng (RA/Dec), Trăng lúc đỉnh;
+  ghi chú giải thích ZHR.
 
 ## Căn chỉnh la bàn
 - **Nút "Căn chỉnh"** (thanh nút dưới) mở hộp thoại gợi ý: đoạn hướng dẫn 12px màu nhãn, rồi danh sách tối đa

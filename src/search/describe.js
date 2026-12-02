@@ -21,6 +21,7 @@ export const NAKED_EYE_LIMIT = 6;
 export function kindLabel(entry, item) {
   if (entry.kind === 'star') return 'Sao';
   if (entry.kind === 'constellation') return 'Chòm sao';
+  if (entry.kind === 'meteor') return 'Điểm phóng mưa sao băng';
   if (entry.kind === 'body') {
     if (item && item.id === 'sun') return 'Mặt Trời';
     if (item && item.id === 'moon') return 'Mặt Trăng';

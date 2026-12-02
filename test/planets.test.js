@@ -84,3 +84,28 @@ test('topocentricMoonAltitude: no change at the zenith, about 0.95 deg lower at 
   const lowered = 0 - topocentricMoonAltitude(0, 60.27);
   assert.ok(Math.abs(lowered - 0.951) < 0.005, `horizon parallax ${lowered}`);
 });
+
+// JPL Horizons, geocentric, same dates as JDS: [illuminated %, range from Earth (AU), solar elongation (deg)].
+// (Illumination of the Moon is the same column as in REF above.)
+const EXTRA = {
+  sun: [[null, 0.99452423028992, null], [null, 0.98749942485948, null], [null, 0.98735371155405, null], [null, 1.01650134869905, null], [null, 1.00950026708330, null]],
+  moon: [[98.65142, 0.00269953295664, 166.6214], [97.99529, 0.00243542355630, 163.6860], [43.73579, 0.00252939508829, 82.6566], [82.88813, 0.00265462766975, 131.0203], [99.80433, 0.00249718689805, 174.9144]],
+  mercury: [[16.66112, 0.73442243177142, 14.7864], [68.51584, 1.06224208686042, 19.3751], [7.97441, 0.69927395046716, 10.2383], [32.84679, 0.82088653798584, 20.6045], [37.72609, 0.84672866992979, 21.3849]],
+  venus: [[3.15785, 0.28809675421634, 14.6532], [21.24101, 0.37812034205214, 36.6379], [67.89378, 0.97958313681391, 43.0977], [99.03949, 1.71253348573228, 7.9323], [15.29882, 0.36357139913335, 31.0185]],
+  mars: [[91.85020, 0.98637487076813, 113.9563], [89.60790, 1.24277947277010, 92.2100], [99.76429, 0.68234260356093, 170.5875], [90.24649, 1.66039575706628, 67.8279], [99.57473, 2.41198269390713, 10.6316]],
+  jupiter: [[99.08130, 5.21063963139389, 78.5635], [99.13812, 5.14962693732390, 94.7928], [99.99718, 4.36265010584396, 176.7021], [99.69172, 6.17728089585068, 36.0125], [99.33318, 4.88423270343660, 118.6639]],
+  saturn: [[99.99911, 10.6008652269102, 3.2910], [99.82430, 8.79172088716988, 126.9569], [99.85366, 10.0433687493992, 46.6933], [99.70629, 9.39442018651569, 84.3379], [99.97799, 10.2322364284493, 15.7814]],
+};
+
+for (const [id, rows] of Object.entries(EXTRA)) {
+  test(`${id}: distance, elongation and lit fraction match JPL Horizons on all ${JDS.length} dates`, () => {
+    JDS.forEach((jd, i) => {
+      const b = solarSystemBodies(jd).find((x) => x.id === id);
+      const [illum, range, elong] = rows[i];
+      assert.ok(Math.abs(b.distAU - range) / range < 0.006, `${id} jd ${jd}: distance ${b.distAU} vs ${range}`);
+      if (elong !== null) assert.ok(Math.abs(b.elong - elong) < 0.3, `${id} jd ${jd}: elongation ${b.elong} vs ${elong}`);
+      else assert.equal(b.elong, undefined);
+      if (illum !== null) assert.ok(Math.abs(b.illum * 100 - illum) < 1.2, `${id} jd ${jd}: lit ${b.illum * 100} vs ${illum}`);
+    });
+  });
+}

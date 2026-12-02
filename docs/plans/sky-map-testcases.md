@@ -53,7 +53,7 @@ Thêm vào sau `<ĐỊA-CHỈ>` để cố định vị trí, giờ và hướng
 | ID | Mục tiêu | Các bước | Kết quả mong đợi | Pass/Fail |
 |---|---|---|---|---|
 | TC-10 | Chòm sao và tên quốc tế | Mở U1 trên máy tính | Thấy đường nối chòm sao. Nhãn chòm sao viết hoa bằng tên IAU (ORION, TAURUS, GEMINI, CANIS MINOR, LEPUS…), không có "Bull", "Twins". Tên sao: Betelgeuse, Rigel, Bellatrix, Aldebaran, Sirius | |
-| TC-11 | Bật/tắt nhãn | Bấm "Nhãn" | Chữ biến mất (cả tên sao, chòm sao, hành tinh), đường nối chòm sao và các chấm vẫn còn. Bấm lại thì chữ hiện. Tải lại trang vẫn nhớ trạng thái | |
+| TC-11 | Bật/tắt nhãn | Bấm "Lớp", tắt công tắc "Tên sao, chòm sao, hành tinh", đóng hộp thoại (nút "Nhãn" cũ đã được thay bằng nút "Lớp") | Chữ biến mất (cả tên sao, chòm sao, hành tinh), đường nối chòm sao và các chấm vẫn còn. Bấm lại thì chữ hiện. Tải lại trang vẫn nhớ trạng thái | |
 | TC-12 | Nhãn theo mức zoom | Ở U1 zoom ra hết cỡ rồi zoom vào hết cỡ | Zoom ra: chỉ tên các sao sáng nhất. Zoom vào: nhiều tên sao mờ hơn. Nhãn không chồng đè lên nhau | |
 | TC-13 | Pha Mặt Trăng | Mở U2 rồi U3 | U2: lưỡi liềm mảnh, nhãn "Moon 17%". U3: gần tròn, nhãn "Moon 78%". Phần sáng quay về phía Mặt Trời (dưới đường chân trời). So thêm với lịch âm hoặc app khác: phần trăm chiếu sáng lệch dưới khoảng 2% | |
 | TC-14 | Hành tinh | Mở U4 | Mộc tinh và Hỏa tinh là chấm màu hổ phách, khác màu sao, có nhãn. Mộc tinh to và sáng hơn Hỏa tinh | |

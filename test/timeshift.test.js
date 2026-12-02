@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampOffset, composeOffset, clampDays, formatOffset, MAX_OFFSET_MIN, SLIDER_MAX_MIN, DAY_MIN } from '../src/ui/timeshift.js';
+import { clampOffset, composeOffset, clampDays, formatOffset, splitOffset, MAX_OFFSET_MIN, SLIDER_MAX_MIN, DAY_MIN } from '../src/ui/timeshift.js';
 
 test('formatOffset: not shifted, minutes, hours, days, combinations, negative', () => {
   assert.equal(formatOffset(0), '');
@@ -50,4 +50,20 @@ test('clampDays: the day buttons can never push day shift + a full slider past t
   assert.equal(clampDays(-1000), -365);
   assert.ok(composeOffset(clampDays(1000), SLIDER_MAX_MIN) <= MAX_OFFSET_MIN);
   assert.equal(composeOffset(clampDays(1000), SLIDER_MAX_MIN), MAX_OFFSET_MIN, 'reaches, but does not exceed, the limit');
+});
+
+test('splitOffset: undoes composeOffset, keeps the slider within 12 hours, respects the limits', () => {
+  for (const minutes of [0, 5, 719, 720, 721, 1440, 1620, 5000, 100000, -1, -720, -721, -1620, -100000, 300 * DAY_MIN + 77, -300 * DAY_MIN - 77]) {
+    const { days, sliderMin } = splitOffset(minutes);
+    assert.equal(composeOffset(days, sliderMin), clampOffset(minutes), `${minutes}`);
+    assert.ok(Math.abs(sliderMin) <= DAY_MIN / 2 || Math.abs(days) === clampDays(1e9), `${minutes}: slider ${sliderMin}`);
+    assert.ok(Math.abs(sliderMin) <= SLIDER_MAX_MIN && days === clampDays(days), `${minutes}`);
+  }
+  assert.deepEqual(splitOffset(0), { days: 0, sliderMin: 0 });
+  assert.deepEqual(splitOffset(1620), { days: 1, sliderMin: 180 });
+  assert.deepEqual(splitOffset(-1620), { days: -1, sliderMin: -180 });
+  // the end of the range: the days are capped so day shift plus a full slider still fits
+  const far = splitOffset(10 * MAX_OFFSET_MIN);
+  assert.equal(far.days, clampDays(1e9));
+  assert.equal(composeOffset(far.days, far.sliderMin), MAX_OFFSET_MIN);
 });

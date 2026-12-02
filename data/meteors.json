@@ -1,0 +1,423 @@
+{
+ "source": "IMO 2026 Meteor Shower Calendar, Table 5 (working list); lambda is solar longitude J2000.0",
+ "showers": [
+  {
+   "id": "QUA",
+   "name": "Quadrantids",
+   "from": [
+    12,
+    28
+   ],
+   "to": [
+    1,
+    12
+   ],
+   "peakLambda": 283.15,
+   "peakRef": [
+    1,
+    3
+   ],
+   "ra": 230,
+   "dec": 49,
+   "v": 41,
+   "r": 2.1,
+   "zhr": 80
+  },
+  {
+   "id": "ACE",
+   "name": "Alpha Centaurids",
+   "from": [
+    1,
+    31
+   ],
+   "to": [
+    2,
+    20
+   ],
+   "peakLambda": 319.4,
+   "peakRef": [
+    2,
+    8
+   ],
+   "ra": 211,
+   "dec": -58,
+   "v": 58,
+   "r": 2.0,
+   "zhr": 6
+  },
+  {
+   "id": "LYR",
+   "name": "Lyrids",
+   "from": [
+    4,
+    14
+   ],
+   "to": [
+    4,
+    30
+   ],
+   "peakLambda": 32.32,
+   "peakRef": [
+    4,
+    22
+   ],
+   "ra": 271,
+   "dec": 34,
+   "v": 49,
+   "r": 2.1,
+   "zhr": 18
+  },
+  {
+   "id": "ETA",
+   "name": "Eta Aquariids",
+   "from": [
+    4,
+    19
+   ],
+   "to": [
+    5,
+    28
+   ],
+   "peakLambda": 45.5,
+   "peakRef": [
+    5,
+    6
+   ],
+   "ra": 338,
+   "dec": -1,
+   "v": 66,
+   "r": 2.4,
+   "zhr": 50
+  },
+  {
+   "id": "GDR",
+   "name": "July Gamma Draconids",
+   "from": [
+    7,
+    25
+   ],
+   "to": [
+    7,
+    31
+   ],
+   "peakLambda": 125.13,
+   "peakRef": [
+    7,
+    28
+   ],
+   "ra": 280,
+   "dec": 51,
+   "v": 27,
+   "r": 3.0,
+   "zhr": 5
+  },
+  {
+   "id": "SDA",
+   "name": "Southern Delta Aquariids",
+   "from": [
+    7,
+    12
+   ],
+   "to": [
+    8,
+    23
+   ],
+   "peakLambda": 128,
+   "peakRef": [
+    7,
+    31
+   ],
+   "ra": 340,
+   "dec": -16,
+   "v": 41,
+   "r": 2.5,
+   "zhr": 25
+  },
+  {
+   "id": "CAP",
+   "name": "Alpha Capricornids",
+   "from": [
+    7,
+    3
+   ],
+   "to": [
+    8,
+    15
+   ],
+   "peakLambda": 128,
+   "peakRef": [
+    7,
+    31
+   ],
+   "ra": 307,
+   "dec": -10,
+   "v": 23,
+   "r": 2.5,
+   "zhr": 5
+  },
+  {
+   "id": "PER",
+   "name": "Perseids",
+   "from": [
+    7,
+    17
+   ],
+   "to": [
+    8,
+    24
+   ],
+   "peakLambda": 140.0,
+   "peakRef": [
+    8,
+    13
+   ],
+   "ra": 48,
+   "dec": 58,
+   "v": 59,
+   "r": 2.2,
+   "zhr": 100
+  },
+  {
+   "id": "AUR",
+   "name": "Aurigids",
+   "from": [
+    8,
+    28
+   ],
+   "to": [
+    9,
+    5
+   ],
+   "peakLambda": 158.6,
+   "peakRef": [
+    9,
+    1
+   ],
+   "ra": 91,
+   "dec": 39,
+   "v": 66,
+   "r": 2.5,
+   "zhr": 6
+  },
+  {
+   "id": "SPE",
+   "name": "September Epsilon Perseids",
+   "from": [
+    9,
+    5
+   ],
+   "to": [
+    9,
+    21
+   ],
+   "peakLambda": 166.7,
+   "peakRef": [
+    9,
+    9
+   ],
+   "ra": 48,
+   "dec": 40,
+   "v": 64,
+   "r": 2.5,
+   "zhr": 8
+  },
+  {
+   "id": "OCT",
+   "name": "October Camelopardalids",
+   "from": [
+    10,
+    5
+   ],
+   "to": [
+    10,
+    6
+   ],
+   "peakLambda": 192.58,
+   "peakRef": [
+    10,
+    6
+   ],
+   "ra": 164,
+   "dec": 79,
+   "v": 47,
+   "r": 2.5,
+   "zhr": 5
+  },
+  {
+   "id": "DRA",
+   "name": "Draconids",
+   "from": [
+    10,
+    6
+   ],
+   "to": [
+    10,
+    10
+   ],
+   "peakLambda": 195.4,
+   "peakRef": [
+    10,
+    9
+   ],
+   "ra": 262,
+   "dec": 54,
+   "v": 20,
+   "r": 2.6,
+   "zhr": 5
+  },
+  {
+   "id": "ORI",
+   "name": "Orionids",
+   "from": [
+    10,
+    2
+   ],
+   "to": [
+    11,
+    7
+   ],
+   "peakLambda": 208,
+   "peakRef": [
+    10,
+    21
+   ],
+   "ra": 95,
+   "dec": 16,
+   "v": 66,
+   "r": 2.5,
+   "zhr": 20
+  },
+  {
+   "id": "STA",
+   "name": "Southern Taurids",
+   "from": [
+    9,
+    20
+   ],
+   "to": [
+    11,
+    20
+   ],
+   "peakLambda": 223,
+   "peakRef": [
+    11,
+    5
+   ],
+   "ra": 52,
+   "dec": 15,
+   "v": 27,
+   "r": 2.3,
+   "zhr": 7
+  },
+  {
+   "id": "NTA",
+   "name": "Northern Taurids",
+   "from": [
+    10,
+    20
+   ],
+   "to": [
+    12,
+    10
+   ],
+   "peakLambda": 230,
+   "peakRef": [
+    11,
+    12
+   ],
+   "ra": 58,
+   "dec": 22,
+   "v": 29,
+   "r": 2.3,
+   "zhr": 5
+  },
+  {
+   "id": "LEO",
+   "name": "Leonids",
+   "from": [
+    11,
+    6
+   ],
+   "to": [
+    11,
+    30
+   ],
+   "peakLambda": 235.27,
+   "peakRef": [
+    11,
+    17
+   ],
+   "ra": 152,
+   "dec": 22,
+   "v": 71,
+   "r": 2.5,
+   "zhr": 15
+  },
+  {
+   "id": "HYD",
+   "name": "Sigma Hydrids",
+   "from": [
+    12,
+    3
+   ],
+   "to": [
+    12,
+    20
+   ],
+   "peakLambda": 257,
+   "peakRef": [
+    12,
+    9
+   ],
+   "ra": 125,
+   "dec": 2,
+   "v": 58,
+   "r": 3.0,
+   "zhr": 7
+  },
+  {
+   "id": "GEM",
+   "name": "Geminids",
+   "from": [
+    12,
+    4
+   ],
+   "to": [
+    12,
+    20
+   ],
+   "peakLambda": 262.2,
+   "peakRef": [
+    12,
+    14
+   ],
+   "ra": 112,
+   "dec": 33,
+   "v": 35,
+   "r": 2.6,
+   "zhr": 150
+  },
+  {
+   "id": "URS",
+   "name": "Ursids",
+   "from": [
+    12,
+    17
+   ],
+   "to": [
+    12,
+    26
+   ],
+   "peakLambda": 270.7,
+   "peakRef": [
+    12,
+    22
+   ],
+   "ra": 217,
+   "dec": 76,
+   "v": 33,
+   "r": 2.8,
+   "zhr": 10
+  }
+ ]
+}

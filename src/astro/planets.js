@@ -97,6 +97,12 @@ function toEquatorial([xg, yg, zg], d) {
   return { ra: rev(Math.atan2(y, x) * DEG), dec: Math.atan2(z, Math.hypot(x, y)) * DEG };
 }
 
+// Ecliptic longitude of the Sun (degrees, 0..360, equinox of date): the geometric position, without aberration.
+export function sunEclipticLongitude(jd) {
+  const el = elementsAt('sun', jd - 2451543.5);
+  return (((orbit(el).v + el.w) % 360) + 360) % 360;
+}
+
 // Angle between two directions given as RA/Dec (degrees).
 function separation(a, b) {
   const c = sind(a.dec) * sind(b.dec) + cosd(a.dec) * cosd(b.dec) * cosd(a.ra - b.ra);
@@ -111,8 +117,13 @@ const MAG = {
   saturn: (rR, fv, ring) => -9.0 + 5 * Math.log10(rR) + 0.044 * fv + ring,
 };
 
+const EARTH_RADIUS_KM = 6378.137; // equatorial; the Moon's dist is in these
+const AU_KM = 149597870.7;
+
 // jd: Julian Date (UT). Returns [{id, name, ra, dec, mag, ...}] for the Sun, the
 // Moon (also dist in Earth radii and illum = lit fraction 0..1) and the planets.
+// All but the Sun also carry elong (angle from the Sun, 0..180 deg) and, for the planets, illum;
+// distAU is the distance from Earth in astronomical units.
 export function solarSystemBodies(jd) {
   const d = jd - 2451543.5;
   const sunEl = elementsAt('sun', d);
@@ -120,12 +131,14 @@ export function solarSystemBodies(jd) {
   const sunLon = vSun + sunEl.w;
   const sunXYZ = [rSun * cosd(sunLon), rSun * sind(sunLon), 0];
 
-  const sun = { id: 'sun', name: 'Sun', mag: -26.7, ...toEquatorial(sunXYZ, d) };
+  const sun = { id: 'sun', name: 'Sun', mag: -26.7, distAU: rSun, ...toEquatorial(sunXYZ, d) };
 
   const moonEl = elementsAt('moon', d);
   const moonXYZ = moonPerturbed(d, sunEl, moonEl);
   const moon = { id: 'moon', name: 'Moon', mag: null, dist: Math.hypot(...moonXYZ), ...toEquatorial(moonXYZ, d) };
-  moon.illum = (1 - cosd(separation(sun, moon))) / 2;
+  moon.elong = separation(sun, moon);
+  moon.illum = (1 - cosd(moon.elong)) / 2;
+  moon.distAU = moon.dist * EARTH_RADIUS_KM / AU_KM;
 
   const Mj = elementsAt('jupiter', d).M, Ms = elementsAt('saturn', d).M;
   const planets = ['mercury', 'venus', 'mars', 'jupiter', 'saturn'].map((id) => {
@@ -145,7 +158,9 @@ export function solarSystemBodies(jd) {
       const B = Math.asin(sind(g.lat) * cosd(28.06) - cosd(g.lat) * sind(28.06) * sind(g.lon - (169.51 + 3.82e-5 * d)));
       ring = -2.6 * Math.abs(Math.sin(B)) + 1.2 * Math.sin(B) ** 2;
     }
-    return { id, name: id[0].toUpperCase() + id.slice(1), mag: MAG[id](r * R, fv, ring), ...toEquatorial(geo, d) };
+    const planet = { id, name: id[0].toUpperCase() + id.slice(1), mag: MAG[id](r * R, fv, ring), distAU: R, illum: (1 + cosd(fv)) / 2, ...toEquatorial(geo, d) };
+    planet.elong = separation(sun, planet);
+    return planet;
   });
 
   return [sun, moon, ...planets];

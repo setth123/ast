@@ -25,14 +25,15 @@ test('normalize: case, accents, punctuation and spaces', () => {
 });
 
 // ---- index ----
-test('buildIndex: one entry per named star, constellation, body and Messier object', () => {
+test('buildIndex: one entry per named star, constellation, body, Messier object and meteor shower', () => {
   const named = catalog.stars.filter((s) => s.name).length;
-  assert.equal(index.length, named + catalog.constellations.length + bodies.length + catalog.messier.length);
+  assert.equal(index.length, named + catalog.constellations.length + bodies.length + catalog.messier.length + catalog.meteors.length);
   assert.equal(index.filter((e) => e.kind === 'body').length, 7);
+  assert.equal(index.filter((e) => e.kind === 'meteor').length, 19);
 });
 
 test('buildIndex: every entry points back at the item it was made from', () => {
-  const source = { star: catalog.stars, constellation: catalog.constellations, body: bodies, messier: catalog.messier };
+  const source = { star: catalog.stars, constellation: catalog.constellations, body: bodies, messier: catalog.messier, meteor: catalog.meteors };
   for (const e of index) {
     const item = source[e.ref.kind][e.ref.index];
     assert.ok(item, `${e.label}: ref out of range`);
@@ -171,4 +172,25 @@ test('search: is fast enough to run on every keystroke', () => {
   for (let i = 0; i < 200; i++) search(index, i % 2 ? 'ori' : 'm3');
   const perCall = (performance.now() - start) / 200;
   assert.ok(perCall < 5, `${perCall.toFixed(2)} ms per search`);
+});
+
+// ---- meteor shower radiants ----
+test('search: showers are found by name, by IMO code and by part of the name; a radiant is a target', () => {
+  assert.equal(labels('geminids')[0], 'Geminids');
+  assert.equal(labels('GEM')[0], 'Geminids');
+  assert.deepEqual(labels('perse').slice(0, 2), ['Perseus', 'Perseids']); // same match quality: the constellation comes before the shower
+  assert.ok(labels('perseids').includes('Perseids'));
+  assert.ok(labels('taurids').includes('Southern Taurids') && labels('taurids').includes('Northern Taurids'));
+  assert.ok(labels('aquariids').includes('Eta Aquariids') && labels('aquariids').includes('Southern Delta Aquariids'));
+  const e = search(index, 'geminids')[0];
+  assert.equal(e.kind, 'meteor');
+  assert.deepEqual(e.ref, { kind: 'meteor', index: catalog.meteors.findIndex((m) => m.id === 'GEM') });
+});
+
+test('search: the exact IMO code beats a partial name; otherwise constellations come first', () => {
+  const lyr = search(index, 'lyr').map((e) => `${e.kind}:${e.label}`);
+  assert.deepEqual(lyr, ['meteor:Lyrids', 'constellation:Lyra']); // "LYR" is the whole code of the Lyrids
+  const lyra = search(index, 'lyra').map((e) => `${e.kind}:${e.label}`);
+  assert.deepEqual(lyra, ['constellation:Lyra']);
+  assert.deepEqual(search(index, 'ursids').map((e) => e.kind), ['meteor']);
 });

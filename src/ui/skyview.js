@@ -4,12 +4,17 @@ import { solarSystemBodies, topocentricMoonAltitude } from '../astro/planets.js'
 import { applyDeclination, smoothCamera } from '../sensors/orientation.js';
 import { labelMagLimit, tryPlace } from './labels.js';
 import { altAzToVector, makeCamera, pixelScale, project } from './projection.js';
-import { DEFAULT_INSETS, targetIndicator } from './target.js';
+import { DEFAULT_INSETS, separationDeg, targetIndicator } from './target.js';
+import { createAimDetector } from './aim.js';
+import { isActive } from '../astro/meteors.js';
+import { MW_CELL, fillMilkyWay, horizontalToEquatorial, parseColor } from './milkyway.js';
+import { TAP_RADIUS_MAX, isTap, pickCandidate } from './pick.js';
 import { alignButtonVisible, checkAlignment, rankAlignCandidates } from './align.js';
 
 const FOV_MIN = 10;
 const FOV_MAX = 120;
 const MAG_FAINTEST = 6;
+const RADIANT_R = 9; // radius of the six-spoked radiant mark, px
 const RECOMPUTE_MS = 10000; // the sky turns 15 deg/hour; 10 s is ~0.04 deg
 const SENSOR_SMOOTHING = 0.25; // 0..1, higher = follows the sensor faster
 
@@ -24,10 +29,19 @@ export class SkyView {
     this.stars = catalog.stars;
     this.constellations = catalog.constellations;
     this.messier = catalog.messier || [];
+    this.meteors = catalog.meteors || []; // meteor showers: their radiants are targets, and are drawn while the shower is active
     this.target = null; // {ref: {kind, index}, label}: the object being searched for
     // Screen margins to keep clear of buttons; asked for at every draw as the UI can change.
     this.insets = insets || (() => DEFAULT_INSETS);
     this.showLabels = true;
+    this.showLines = true;
+    this.showMilkyWay = true;
+    this.milkyWay = null; // the baked grid once loaded (see milkyway.js); nothing is drawn until then
+    this.mwCanvas = null; // small off-screen canvas the glow is drawn on, then scaled up
+    this.aim = createAimDetector(); // fires once when the phone swings onto the target
+    this.onAimed = null; // callback for that moment (the haptic tick)
+    this.onTap = null; // callback(pick | null) for a tap on the map: pick is {ref, label, mag}
+    this.tap = null; // the touch that might turn out to be a tap
     this.lat = lat;
     this.lon = lon;
     this.fixedDate = date || null; // null = follow the clock
@@ -56,10 +70,26 @@ export class SkyView {
       bg: get('--sky-bg'), star: get('--star'), label: get('--label'), accent: get('--accent'),
       line: get('--constellation-line'),
     };
+    this.labelRgb = parseColor(this.colors.label); // the glow is drawn in the label colour, so red mode keeps it red
   }
 
   setLabels(on) {
     this.showLabels = on;
+    this.render();
+  }
+
+  setMilkyWay(on) {
+    this.showMilkyWay = on;
+    this.render();
+  }
+
+  setMilkyWayGrid(grid) {
+    this.milkyWay = grid;
+    this.render();
+  }
+
+  setLines(on) {
+    this.showLines = on;
     this.render();
   }
 
@@ -79,6 +109,8 @@ export class SkyView {
       return { ...b, vector: altAzToVector(alt, h.az) };
     });
     this.messierVectors = this.messier.map((m) => toVector(m.ra, m.dec));
+    this.meteorVectors = this.meteors.map((m) => toVector(m.ra, m.dec));
+    this.mwMatrix = horizontalToEquatorial(this.lat, this.lon, jd);
     this.conData = this.constellations.map((c) => ({
       name: c.name,
       center: toVector(c.center[0], c.center[1]),
@@ -103,6 +135,7 @@ export class SkyView {
   // Show the sky `ms` milliseconds after (or before) now. 0 = the real sky.
   setTimeOffset(ms) {
     this.timeOffsetMs = ms;
+    this.aim.reset();
     this.recompute();
     this.render();
   }
@@ -132,25 +165,74 @@ export class SkyView {
     ctx.fillStyle = colors.bg;
     ctx.fillRect(0, 0, w, h);
 
-    this.drawConstellationLines(cam, scale, cx, cy);
+    if (this.showMilkyWay && this.milkyWay) this.drawMilkyWay(cam, scale, w, h);
+    if (this.showLines) this.drawConstellationLines(cam, scale, cx, cy);
     this.drawStars(cam, scale, cx, cy, w, h);
     this.drawBodies(cam, scale, cx, cy);
+    this.drawRadiants(cam, scale, cx, cy, w, h);
     this.drawHorizon(cam, scale, cx, cy);
     if (this.showLabels) this.drawLabels(cam, scale, cx, cy, w, h);
     this.drawTarget(cam, scale, w, h);
     if (this.mode === 'sensor') this.drawCrosshair(cx, cy);
   }
 
+  // Radiants of the showers that are active at the displayed moment: a six-spoked mark and the name.
+  // (The radiant of the shower being searched for is also circled by drawTarget, which writes its name.)
+  drawRadiants(cam, scale, cx, cy, w, h) {
+    const { ctx, colors } = this;
+    const ms = this.now().getTime();
+    ctx.strokeStyle = colors.accent;
+    ctx.fillStyle = colors.accent;
+    ctx.lineWidth = 1.5;
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    this.meteors.forEach((m, i) => {
+      if (!isActive(m, ms)) return;
+      const v = this.meteorVectors[i];
+      const p = project(cam, v, scale);
+      if (!p) return;
+      const x = cx + p.x, y = cy + p.y;
+      if (x < -20 || x > w + 20 || y < -20 || y > h + 20) return;
+      ctx.globalAlpha = v[2] < 0 ? 0.35 : 1; // dim below the horizon, like the stars
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = (k * Math.PI) / 3;
+        ctx.moveTo(x - Math.cos(a) * RADIANT_R, y - Math.sin(a) * RADIANT_R);
+        ctx.lineTo(x + Math.cos(a) * RADIANT_R, y + Math.sin(a) * RADIANT_R);
+      }
+      ctx.stroke();
+      if (!(this.target && this.target.ref.kind === 'meteor' && this.target.ref.index === i)) ctx.fillText(m.name, x + RADIANT_R + 5, y);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // The Milky Way: sampled on a coarse grid of cells, drawn small and scaled up (smoothing hides the cells).
+  drawMilkyWay(cam, scale, w, h) {
+    const gw = Math.ceil(w / MW_CELL), gh = Math.ceil(h / MW_CELL);
+    if (!this.mwCanvas) this.mwCanvas = document.createElement('canvas');
+    const c = this.mwCanvas;
+    if (c.width !== gw || c.height !== gh) { c.width = gw; c.height = gh; this.mwImage = this.mwCanvas.getContext('2d').createImageData(gw, gh); }
+    fillMilkyWay(this.mwImage.data, gw, gh, MW_CELL, this.milkyWay, cam, scale, w, h, this.mwMatrix, this.labelRgb);
+    c.getContext('2d').putImageData(this.mwImage, 0, 0);
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
+    this.ctx.drawImage(c, 0, 0, gw * MW_CELL, gh * MW_CELL);
+  }
+
   // --- Search target: a ring on the object when it is on screen, otherwise an arrow
   // on the edge pointing the way to turn, with the angle still to go. ---
-  setTarget(ref, label) {
+  // center: false keeps the view where it is (a tap on the map must not move the sky under the finger).
+  setTarget(ref, label, { center = true } = {}) {
     this.target = { ref, label };
-    if (this.mode === 'touch') this.lookAt(this.targetVector()); // sensor mode: the arrow guides you
+    this.aim.reset();
+    if (this.mode === 'touch' && center) this.lookAt(this.targetVector()); // sensor mode: the arrow guides you
     else this.render();
   }
 
   clearTarget() {
     this.target = null;
+    this.aim.reset();
     this.render();
   }
 
@@ -161,6 +243,7 @@ export class SkyView {
     if (kind === 'constellation') return this.conData[index].center;
     if (kind === 'body') return this.bodies[index].vector;
     if (kind === 'messier') return this.messierVectors[index];
+    if (kind === 'meteor') return this.meteorVectors[index];
     return null;
   }
 
@@ -365,19 +448,32 @@ export class SkyView {
     }
     this.mode = on ? 'sensor' : 'touch';
     this.sensorCam = null;
+    this.aim.reset();
     this.render();
   }
 
   setSensorCamera(cam) {
     this.sensorCam = this.sensorCam ? smoothCamera(this.sensorCam, cam, SENSOR_SMOOTHING) : cam;
     this.requestRender();
+    this.checkAim();
+  }
+
+  // Tell the aim detector how far the phone is from the target (only when that means something: sensor
+  // mode, real time, a target above the horizon); it calls onAimed() on the moment of arrival.
+  checkAim() {
+    const v = this.targetVector();
+    if (!v || this.mode !== 'sensor' || !this.sensorCam || this.timeOffsetMs !== 0 || v[2] < 0) {
+      this.aim.reset();
+      return;
+    }
+    if (this.aim.update(separationDeg(this.camera(), v)) && this.onAimed) this.onAimed();
   }
 
   // The user points the phone at the current target; make the view agree with it by adjusting the
   // declination (azimuth offset) setting. Returns {declination, delta, label} or {error}:
   // 'no-target' | 'no-sensor' | 'time-shifted' | 'below-horizon' | 'too-high' | 'altitude-mismatch'.
   alignToTarget() {
-    if (!this.target) return { error: 'no-target' };
+    if (!this.target || this.target.ref.kind === 'meteor') return { error: 'no-target' }; // a radiant is a point in the sky, not something to aim at
     if (this.mode !== 'sensor' || !this.sensorCam) return { error: 'no-sensor' };
     // The sky on screen is not the real one while time-travelling: aligning now would skew the compass.
     if (this.timeOffsetMs !== 0) return { error: 'time-shifted' };
@@ -536,16 +632,39 @@ export class SkyView {
     });
   }
 
-  // --- Touch / mouse: drag to look around, pinch or wheel to zoom ---
+  // The star or planet under a tap at (x, y) canvas pixels, or null. Messier objects are not drawn, so they
+  // cannot be tapped; they are reached by search.
+  pickAt(x, y) {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const scale = pixelScale(Math.min(w, h), this.fov);
+    const cam = this.camera();
+    const cx = w / 2, cy = h / 2;
+    const candidates = [];
+    const add = (ref, label, v, mag) => {
+      const p = project(cam, v, scale);
+      if (!p) return;
+      const sx = cx + p.x, sy = cy + p.y;
+      if (Math.abs(sx - x) > TAP_RADIUS_MAX || Math.abs(sy - y) > TAP_RADIUS_MAX) return;
+      candidates.push({ ref, label, x: sx, y: sy, mag });
+    };
+    this.stars.forEach((s, i) => add({ kind: 'star', index: i }, s.name, this.vectorOf({ kind: 'star', index: i }), s.mag));
+    this.bodies.forEach((b, i) => add({ kind: 'body', index: i }, b.name, b.vector, b.mag ?? -12.7)); // the Moon has no magnitude here
+    return pickCandidate(candidates, x, y);
+  }
+
+  // --- Touch / mouse: drag to look around, pinch or wheel to zoom, tap to pick ---
   bindEvents() {
     const c = this.canvas;
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      // A second finger means a pinch: this touch is no longer a tap.
+      this.tap = this.pointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0 } : null;
     });
     c.addEventListener('pointermove', (e) => {
       const prev = this.pointers.get(e.pointerId);
       if (!prev) return;
+      if (this.tap && this.tap.id === e.pointerId) this.tap.moved = Math.max(this.tap.moved, Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y));
       const oldDist = this.pinchDistance();
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 1) {
@@ -555,8 +674,17 @@ export class SkyView {
       }
     });
     const end = (e) => this.pointers.delete(e.pointerId);
-    c.addEventListener('pointerup', end);
-    c.addEventListener('pointercancel', end);
+    c.addEventListener('pointerup', (e) => {
+      const tap = this.tap;
+      const wasTap = tap && tap.id === e.pointerId && isTap({ moved: tap.moved, ms: e.timeStamp - tap.t, pointers: this.pointers.size });
+      this.tap = null;
+      end(e);
+      if (wasTap && this.onTap) {
+        const rect = c.getBoundingClientRect();
+        this.onTap(this.pickAt(e.clientX - rect.left, e.clientY - rect.top));
+      }
+    });
+    c.addEventListener('pointercancel', (e) => { this.tap = null; end(e); });
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.zoomBy(Math.exp(e.deltaY * 0.001));

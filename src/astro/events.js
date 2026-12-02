@@ -17,7 +17,7 @@ const GOLDEN = (Math.sqrt(5) - 1) / 2;
 export const H0 = { star: -0.5667, planet: -0.5667, sun: -0.8333, moon: -0.8333 };
 
 // Highest or lowest point of f in [a, b], assuming one extreme there.
-function refineExtremum(f, a, b, isMax) {
+export function refineExtremum(f, a, b, isMax) {
   const sign = isMax ? 1 : -1;
   let lo = a, hi = b;
   let x1 = hi - GOLDEN * (hi - lo), x2 = lo + GOLDEN * (hi - lo);
@@ -31,7 +31,7 @@ function refineExtremum(f, a, b, isMax) {
 }
 
 // Where f - h0 changes sign on [p, q], which holds one monotonic stretch.
-function bisect(f, p, q, h0) {
+export function bisect(f, p, q, h0) {
   const risingStretch = f(p) < f(q);
   let lo = p, hi = q;
   while (hi - lo > 500) {

@@ -218,6 +218,23 @@ html, body {
   display: none;
 }
 
+#target-info {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--accent);
+}
+
+#target-info[hidden] {
+  display: none;
+}
+
 #target-align {
   flex: none;
   min-width: 48px;
@@ -435,7 +452,8 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 #search-results,
-#align-list {
+#align-list,
+#events-list {
   list-style: none;
   margin: 0 0 8px;
   padding: 0;
@@ -448,7 +466,9 @@ input[type="number"]::-webkit-outer-spin-button {
 
 #search-results button,
 #tonight-planets button,
-#align-list button {
+#tonight-meteors button,
+#align-list button,
+#events-list button {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -487,6 +507,54 @@ input[type="number"]::-webkit-outer-spin-button {
   display: none;
 }
 
+/* Information card */
+#card-title {
+  overflow-wrap: anywhere;
+}
+
+#card-kind,
+#card-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--label);
+}
+
+#card-kind {
+  margin-bottom: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+#card-note:empty {
+  display: none;
+}
+
+#card-rows {
+  display: grid;
+  grid-template-columns: minmax(96px, 36%) 1fr;
+  gap: 6px 12px;
+  max-height: min(52vh, 360px);
+  overflow-y: auto;
+  margin: 0 0 8px;
+  scrollbar-width: thin; /* the native scrollbar is white: glare in red mode */
+  scrollbar-color: var(--label) transparent;
+}
+
+#card-rows dt {
+  font-size: 12px;
+  color: var(--label);
+}
+
+#card-rows dd {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--star);
+  overflow-wrap: anywhere;
+}
+
 /* "Tối nay có gì?" dialog */
 #tonight-body {
   max-height: min(60vh, 440px);
@@ -515,7 +583,8 @@ input[type="number"]::-webkit-outer-spin-button {
   margin-bottom: 0;
 }
 
-#tonight-planets {
+#tonight-planets,
+#tonight-meteors {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -533,6 +602,97 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 #align-help {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--label);
+}
+
+/* Layers dialog: one row per switch, drawn from the palette (the native checkbox is white-ish). */
+#layers-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--constellation-line);
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+}
+
+.switch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.switch-name {
+  font-size: 14px;
+  color: var(--star);
+}
+
+.switch-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--label);
+}
+
+.switch-knob {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border: 1px solid var(--constellation-line);
+  border-radius: 11px;
+}
+
+.switch-knob::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--constellation-line);
+}
+
+.switch[aria-checked="true"] .switch-knob {
+  border-color: var(--accent);
+}
+
+.switch[aria-checked="true"] .switch-knob::after {
+  left: 20px;
+  background: var(--accent);
+}
+
+.switch:disabled {
+  opacity: 0.6;
+}
+
+/* Upcoming events: month headings between the rows */
+#events-list .group {
+  padding: 10px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+#events-note {
   margin: 0 0 8px;
   font-size: 12px;
   line-height: 1.5;

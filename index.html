@@ -41,6 +41,24 @@
     <p id="search-empty" role="status"></p>
     <div class="row"><button type="button" id="search-close">Đóng</button></div>
   </dialog>
+  <dialog id="layers-dialog" aria-labelledby="layers-title">
+    <h2 id="layers-title">Lớp hiển thị</h2>
+    <ul id="layers-list">
+      <li><button type="button" class="switch" id="sw-labels" role="switch" aria-checked="true">
+        <span class="switch-text"><span class="switch-name">Tên sao, chòm sao, hành tinh</span></span><span class="switch-knob" aria-hidden="true"></span>
+      </button></li>
+      <li><button type="button" class="switch" id="sw-lines" role="switch" aria-checked="true">
+        <span class="switch-text"><span class="switch-name">Đường nối chòm sao</span></span><span class="switch-knob" aria-hidden="true"></span>
+      </button></li>
+      <li><button type="button" class="switch" id="sw-milkyway" role="switch" aria-checked="true">
+        <span class="switch-text"><span class="switch-name">Dải Ngân Hà</span><span class="switch-note" id="milkyway-note">Chỉ thấy được bằng mắt ở nơi tối, xa đèn thành phố.</span></span><span class="switch-knob" aria-hidden="true"></span>
+      </button></li>
+      <li><button type="button" class="switch" id="sw-haptics" role="switch" aria-checked="true">
+        <span class="switch-text"><span class="switch-name">Rung khi ngắm trúng</span><span class="switch-note" id="haptics-note">Điện thoại rung một nhịp khi mặt sau hướng đúng vào thiên thể đang tìm.</span></span><span class="switch-knob" aria-hidden="true"></span>
+      </button></li>
+    </ul>
+    <div class="row"><button type="button" id="layers-close">Đóng</button></div>
+  </dialog>
   <dialog id="align-dialog" aria-labelledby="align-title">
     <h2 id="align-title">Căn chỉnh hướng</h2>
     <p id="align-help">Chọn một vật thể sáng đang trên trời. Xoay điện thoại theo mũi tên cho tới khi mặt sau hướng đúng vào nó, rồi bấm "Căn" trên khung dưới. La bàn điện thoại hay lệch; căn xong bản đồ sẽ khớp bầu trời thật.</p>
@@ -51,8 +69,21 @@
   <dialog id="tonight-dialog" aria-labelledby="tonight-title">
     <h2 id="tonight-title">Tối nay</h2>
     <div id="tonight-body"></div>
-    <p id="tonight-note">Giờ theo đồng hồ máy. Chạm vào một hành tinh để được dẫn tới nó.</p>
-    <div class="row"><button type="button" id="tonight-close">Đóng</button></div>
+    <p id="tonight-note">Giờ theo đồng hồ máy. Chạm vào một hành tinh hoặc một mưa sao băng để được dẫn tới nó.</p>
+    <div class="row"><button type="button" id="tonight-events">Sự kiện sắp tới…</button><button type="button" id="tonight-close">Đóng</button></div>
+  </dialog>
+  <dialog id="events-dialog" aria-labelledby="events-title">
+    <h2 id="events-title">Sự kiện sắp tới</h2>
+    <p id="events-note">12 tháng từ bây giờ, giờ theo đồng hồ máy. Chạm một sự kiện để xem bầu trời lúc đó (nút "Về hiện tại" trên đồng hồ để quay lại). Vị trí Mặt Trăng tính theo tâm Trái Đất.</p>
+    <ul id="events-list"></ul>
+    <div class="row"><button type="button" id="events-close">Đóng</button></div>
+  </dialog>
+  <dialog id="card-dialog" aria-labelledby="card-title">
+    <h2 id="card-title"></h2>
+    <p id="card-kind"></p>
+    <dl id="card-rows"></dl>
+    <p id="card-note"></p>
+    <div class="row"><button type="button" id="card-close">Đóng</button></div>
   </dialog>
   <dialog id="about-dialog" aria-labelledby="about-title">
     <h2 id="about-title">Sky Map</h2>
@@ -82,6 +113,7 @@
   <div id="bottom">
     <div id="target-chip" hidden>
       <div id="target-body"><span id="target-text"></span><span id="target-events"></span></div>
+      <button id="target-info" type="button" aria-label="Thông tin về thiên thể này"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
       <button id="target-align" type="button" hidden aria-label="Căn chỉnh la bàn theo thiên thể này: hướng mặt sau điện thoại vào nó rồi bấm"><span>Căn</span></button>
       <button id="target-clear" type="button" aria-label="Xóa thiên thể đang tìm">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -106,9 +138,9 @@
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
       <span>Căn chỉnh</span>
     </button>
-    <button id="btn-labels" type="button" aria-pressed="true" aria-label="Hiện hoặc ẩn tên sao và tên chòm sao">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12.5V5h7.5l8 8-7.5 7.5Z"/><circle cx="8" cy="9" r="1"/></svg>
-      <span>Nhãn</span>
+    <button id="btn-layers" type="button" aria-label="Lớp hiển thị: nhãn, đường nối chòm sao, rung khi ngắm trúng">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
+      <span>Lớp</span>
     </button>
     <label id="decl-label">Lệch
       <input id="decl" type="number" step="0.1" inputmode="decimal" aria-label="Độ lệch hướng so với Bắc thật, đơn vị độ">°

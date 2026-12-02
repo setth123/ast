@@ -8,12 +8,13 @@ const fetchJson = (path) => fetch(path).then((r) => {
 });
 
 export async function loadCatalog(readJson = fetchJson, base = 'data/') {
-  const [starData, conData, messierData] = await Promise.all([
+  const [starData, conData, messierData, meteorData] = await Promise.all([
     readJson(base + 'stars.json'),
     readJson(base + 'constellations.json'),
     readJson(base + 'messier.json'),
+    readJson(base + 'meteors.json'),
   ]);
 
   const stars = starData.stars.map(([ra, dec, mag, ci, name]) => ({ ra, dec, mag, ci, name }));
-  return { stars, constellations: conData.constellations, messier: messierData.messier };
+  return { stars, constellations: conData.constellations, messier: messierData.messier, meteors: meteorData.showers };
 }

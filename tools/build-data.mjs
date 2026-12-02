@@ -1,8 +1,9 @@
-// Builds data/stars.json, data/constellations.json and data/messier.json from downloaded sources.
+// Builds data/stars.json, data/starinfo.json, data/constellations.json and data/messier.json from downloaded sources.
 // Usage: node tools/build-data.mjs <dir containing hygdata_v41.csv,
 //        constellations.json, constellations.lines.json, messier.json>
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { designation } from './designation.js';
 
 const MAG_LIMIT = 6.0;
 const inDir = process.argv[2];
@@ -30,7 +31,8 @@ const lines = readFileSync(join(inDir, 'hygdata_v41.csv'), 'utf8').split('\n');
 const header = parseCsvLine(lines[0]);
 const col = Object.fromEntries(header.map((h, i) => [h, i]));
 
-const stars = [];
+// Each row: the star itself (stars.json) and its extra facts (starinfo.json, loaded when a star card opens).
+const rows = [];
 for (const line of lines.slice(1)) {
   if (!line) continue;
   const f = parseCsvLine(line);
@@ -38,16 +40,30 @@ for (const line of lines.slice(1)) {
   const mag = parseFloat(f[col.mag]);
   if (!(mag <= MAG_LIMIT)) continue;
   const ci = parseFloat(f[col.ci]);
-  stars.push([
-    +(parseFloat(f[col.ra]) * 15).toFixed(4),
-    +parseFloat(f[col.dec]).toFixed(4),
-    +mag.toFixed(2),
-    Number.isFinite(ci) ? +ci.toFixed(2) : null,
-    f[col.proper] || '',
-  ]);
+  const dist = parseFloat(f[col.dist]);
+  const lum = parseFloat(f[col.lum]);
+  rows.push({
+    star: [
+      +(parseFloat(f[col.ra]) * 15).toFixed(4),
+      +parseFloat(f[col.dec]).toFixed(4),
+      +mag.toFixed(2),
+      Number.isFinite(ci) ? +ci.toFixed(2) : null,
+      f[col.proper] || '',
+    ],
+    info: [
+      // HYG uses 100000 parsecs (and 0) for "distance unknown": store null instead.
+      Number.isFinite(dist) && dist > 0 && dist < 100000 ? +dist.toFixed(3) : null,
+      (f[col.spect] || '').trim(),
+      Number.isFinite(lum) ? +lum.toPrecision(4) : null,
+      f[col.con] || '',
+      designation(f[col.bayer], f[col.flam], f[col.con]),
+    ],
+  });
 }
-stars.sort((a, b) => a[2] - b[2]); // brightest first
+rows.sort((a, b) => a.star[2] - b.star[2]); // brightest first (a stable sort: same order as before)
+const stars = rows.map((r) => r.star);
 writeFileSync(join(outDir, 'stars.json'), JSON.stringify({ fields: ['ra', 'dec', 'mag', 'ci', 'name'], stars }));
+writeFileSync(join(outDir, 'starinfo.json'), JSON.stringify({ fields: ['dist', 'spect', 'lum', 'con', 'designation'], info: rows.map((r) => r.info) }));
 
 // --- Constellations (d3-celestial). Longitudes are -180..180 => RA 0..360. ---
 const ra360 = (x) => +(((x % 360) + 360) % 360).toFixed(4);
@@ -73,6 +89,7 @@ const messier = JSON.parse(readFileSync(join(inDir, 'messier.json'), 'utf8')).fe
   name: (f.properties.alt || '').replace(/[\u00B4\u2019]/g, "'"), // "Andromeda"
   type: f.properties.type, // gc, oc, s, ...
   mag: f.properties.mag,
+  dim: f.properties.dim || '', // size in arcminutes, e.g. "190x60"
   ra: ra360(f.geometry.coordinates[0]),
   dec: f.geometry.coordinates[1],
 }));

@@ -21,6 +21,14 @@ export function clampDays(days) {
   return Math.max(-limit, Math.min(limit, Math.round(days)));
 }
 
+// The inverse of composeOffset: a total shift in minutes -> the day buttons' whole days and the slider's remainder
+// (-12h..+12h), so jumping to an event up to a year away leaves the slider free to move either way.
+export function splitOffset(minutes) {
+  const total = clampOffset(minutes);
+  const days = clampDays(Math.round(total / DAY_MIN));
+  return { days, sliderMin: total - days * DAY_MIN };
+}
+
 // 180 -> "+3 giờ", 1620 -> "+1 ngày 3 giờ", -30 -> "−30 phút", 0 -> "" (not shifted).
 export function formatOffset(minutes) {
   const m = Math.round(minutes);
