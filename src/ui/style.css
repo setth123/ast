@@ -344,6 +344,10 @@ dialog .row {
   gap: 8px;
 }
 
+dialog .row + .row {
+  margin-top: 8px;
+}
+
 dialog .row button {
   flex: 1;
   min-height: 48px;
@@ -453,7 +457,8 @@ input[type="number"]::-webkit-outer-spin-button {
 
 #search-results,
 #align-list,
-#events-list {
+#events-list,
+#sat-list {
   list-style: none;
   margin: 0 0 8px;
   padding: 0;
@@ -468,7 +473,8 @@ input[type="number"]::-webkit-outer-spin-button {
 #tonight-planets button,
 #tonight-meteors button,
 #align-list button,
-#events-list button {
+#events-list button,
+#sat-list button {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -553,6 +559,69 @@ input[type="number"]::-webkit-outer-spin-button {
   line-height: 1.4;
   color: var(--star);
   overflow-wrap: anywhere;
+}
+
+/* Cloud forecast in "Tối nay": one bar per hour of the dark part of the night, drawn from the palette only */
+#tonight-body p.cloud-meta {
+  margin: 2px 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--label);
+}
+
+.cloud-strip,
+.cloud-axis {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cloud-strip {
+  height: 40px;
+  margin: 6px 0 2px;
+}
+
+.cloud-bar {
+  position: relative;
+  background: var(--constellation-line);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+/* All of the cloud lightly, the low cloud solid on top of it */
+.cloud-bar::before,
+.cloud-bar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--label);
+}
+
+.cloud-bar::before {
+  height: calc(var(--cloud) * 1%);
+  opacity: 0.45;
+}
+
+.cloud-bar::after {
+  height: calc(var(--low) * 1%);
+}
+
+.cloud-bar.missing::before,
+.cloud-bar.missing::after {
+  display: none;
+}
+
+.cloud-axis {
+  margin-bottom: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--label);
+}
+
+.cloud-axis span {
+  white-space: nowrap;
 }
 
 /* "Tối nay có gì?" dialog */
@@ -683,7 +752,8 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 /* Upcoming events: month headings between the rows */
-#events-list .group {
+#events-list .group,
+#sat-list .group {
   padding: 10px 8px 4px;
   font-size: 12px;
   font-weight: 600;
@@ -692,7 +762,9 @@ input[type="number"]::-webkit-outer-spin-button {
   color: var(--label);
 }
 
-#events-note {
+#events-note,
+#sat-note,
+#sat-orbit {
   margin: 0 0 8px;
   font-size: 12px;
   line-height: 1.5;

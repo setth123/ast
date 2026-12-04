@@ -8,7 +8,7 @@ import { buildIndex, search } from './search/search.js';
 import { describeEntry, describeEvents, describeTarget } from './search/describe.js';
 import { bodyEvents } from './astro/events.js';
 import { moonIsWaxing, nightSummary } from './astro/night.js';
-import { bodyCard, messierCard, meteorCard, starCard } from './ui/cards.js';
+import { bodyCard, messierCard, meteorCard, satCard, starCard } from './ui/cards.js';
 import { tonightModel } from './ui/tonight.js';
 import { MAX_OFFSET_MIN, clampDays, composeOffset, formatOffset, splitOffset } from './ui/timeshift.js';
 import { activeShowers, moonAtPeak, peaksBetween } from './astro/meteors.js';
@@ -18,6 +18,15 @@ import { loadFlag, saveFlag } from './ui/prefs.js';
 import { formatMag } from './search/describe.js';
 import { SkyView } from './ui/skyview.js';
 import { loadMilkyWay } from './ui/milkyway.js';
+import { createCachedFetch, formatAge } from './net/cached-fetch.js';
+import { forecastUrl, parseForecast, roundCoord } from './weather/forecast.js';
+import { cloudSectionModel, reasonText } from './ui/cloud-section.js';
+import { SATELLITES, ORBITS_URL, parseOrbitFile, buildTracked, ageState } from './sat/tracked.js';
+import { findPasses } from './sat/passes.js';
+import { describeSatChip, describeSatEvents } from './ui/sat-text.js';
+import { emptyMessage, passRows } from './ui/sat-list.js';
+import { jdOf, observe, subpoint, temeToEcef } from './sat/observe.js';
+import { MAX_DAYS } from './sat/tracked.js';
 
 // Optional URL overrides, handy for comparing against Stellarium:
 // ?lat=..&lon=..&t=2026-11-26T14:00:00Z&az=..&alt=..&fov=..
@@ -108,18 +117,24 @@ setSensor(true); // sensor first; falls back to drag mode if no data arrives
 // Layers: on/off switches, remembered between visits. (The key 'labels' was already used by the old
 // "Nhãn" button, so people keep their choice.)
 let hapticsOn = true;
+let weatherOn = false;
+let satellitesOn = true;
+let satelliteResult = null; // what the last orbit load gave: {data, fetchedAt, source, error}
+let satellitesInit = false; // the orbit loader is defined further down; the switch only calls it once it exists
 const hapticsSupported = 'vibrate' in navigator;
 view.onAimed = () => { if (hapticsOn && hapticsSupported) navigator.vibrate(40); };
 const layerSwitches = [
   { key: 'labels', id: 'sw-labels', apply: (on) => view.setLabels(on) },
   { key: 'lines', id: 'sw-lines', apply: (on) => view.setLines(on) },
   { key: 'milkyway', id: 'sw-milkyway', apply: (on) => view.setMilkyWay(on) },
+  { key: 'satellites', id: 'sw-satellites', apply: (on) => { satellitesOn = on; view.setShowSatellites(on); if (satellitesInit) syncSatellites(); } },
+  { key: 'weather', id: 'sw-weather', fallback: false, apply: (on) => { weatherOn = on; } }, // off until switched on: the only thing that sends the place out
   { key: 'haptics', id: 'sw-haptics', apply: (on) => { hapticsOn = on; } },
 ];
 for (const sw of layerSwitches) {
   const el = document.getElementById(sw.id);
   const set = (on) => { el.setAttribute('aria-checked', String(on)); sw.apply(on); };
-  set(loadFlag(sw.key, true));
+  set(loadFlag(sw.key, sw.fallback ?? true));
   el.addEventListener('click', () => { const next = el.getAttribute('aria-checked') !== 'true'; set(next); saveFlag(sw.key, next); });
 }
 if (!hapticsSupported) {
@@ -290,8 +305,8 @@ const chipAlign = document.getElementById('target-align');
 const chipInfo = document.getElementById('target-info');
 
 // view.bodies is rebuilt every few seconds but keeps its order and names, so one index will do.
-const searchIndex = buildIndex({ ...catalog, bodies: view.bodies });
-const records = { star: catalog.stars, constellation: catalog.constellations, messier: catalog.messier, meteor: catalog.meteors };
+const searchIndex = buildIndex({ ...catalog, bodies: view.bodies, satellites: SATELLITES });
+const records = { star: catalog.stars, constellation: catalog.constellations, messier: catalog.messier, meteor: catalog.meteors, sat: SATELLITES };
 const recordOf = (entry) => (entry.kind === 'body' ? view.bodies : records[entry.kind])[entry.ref.index];
 
 // Only textContent is used for anything derived from the query or the data.
@@ -354,12 +369,32 @@ function targetEvents() {
   return eventsCache.events;
 }
 
+// When a satellite can next be seen, over the next 3 days: remembered per satellite, place and half-hour.
+let satPassCache = { key: null, passes: [] };
+function satPasses(index) {
+  const t = view.satelliteTracked(index);
+  const bucket = Math.floor(view.now().getTime() / (30 * 60000));
+  const key = `${index}:${view.lat}:${view.lon}:${bucket}:${t.el.epochMs}`;
+  if (satPassCache.key !== key) {
+    const start = bucket * 30 * 60000;
+    satPassCache = { key, passes: findPasses(t, view.lat, view.lon, start, start + 3 * 86400000) };
+  }
+  return satPassCache.passes;
+}
+
 function updateChip() {
   const info = view.targetInfo();
   chip.hidden = !info;
   chipAlign.hidden = !(info && view.alignAvailable() && view.target.ref.kind !== 'meteor'); // nothing to point the phone at in a radiant
   chipInfo.hidden = !(info && view.target.ref.kind !== 'constellation'); // a constellation has no card
-  if (info) {
+  if (info && view.target.ref.kind === 'sat') {
+    // a satellite: the position now, and when it can next be seen (no rise and set: it crosses the sky in minutes)
+    const t = view.satelliteTracked(view.target.ref.index);
+    const age = ageState(t.el, view.now().getTime());
+    chipAlign.hidden = true;
+    chipText.textContent = describeSatChip(info, age);
+    chipEvents.textContent = describeSatEvents({ passes: age.state === 'stale' ? [] : satPasses(view.target.ref.index), now: view.now().getTime(), age, fmt: clockText, dayNote });
+  } else if (info) {
     chipText.textContent = describeTarget(info);
     // Leave out events that already happened a while ago (the cached search starts up to 30 minutes back).
     const ev = targetEvents(), floor = view.now().getTime() - 10 * 60000;
@@ -371,6 +406,11 @@ function updateChip() {
 }
 
 function chooseTarget(entry) {
+  if (entry.ref.kind === 'sat' && !view.satelliteTracked(entry.ref.index)) {
+    searchDialog.close();
+    say(satellitesOn ? 'Chưa có dữ liệu quỹ đạo vệ tinh (cần mạng ít nhất một lần).' : 'Vệ tinh đang tắt: bật lại trong hộp thoại Lớp.', 7000);
+    return;
+  }
   view.setTarget(entry.ref, entry.label);
   searchDialog.close();
   updateChip();
@@ -394,6 +434,15 @@ async function cardFor({ kind, index }) {
   if (kind === 'meteor') {
     const shower = catalog.meteors[index], peak = nearestPeak(shower, view.now().getTime());
     return meteorCard(shower, peak, moonAtPeak(shower, peak, view.lat, view.lon), dateText);
+  }
+  if (kind === 'sat') {
+    const t = view.satelliteTracked(index), ms = view.now().getTime(), age = ageState(t.el, ms);
+    let now = null; // an orbit too far from its epoch has no position to report
+    if (age.state !== 'stale') {
+      const s = observe(t.sat, t.el, ms, view.lat, view.lon, t.stdMag);
+      if (s) now = { heightKm: subpoint(temeToEcef(s.r, jdOf(ms))).height, speedKmS: Math.hypot(...s.v), rangeKm: s.range, alt: s.alt, lit: s.lit, mag: s.mag };
+    }
+    return satCard({ name: t.name, inclinationDeg: t.el.inclinationDeg, periodMin: t.sat.periodMin, epochMs: t.el.epochMs, age, now, date: dateText });
   }
   return messierCard(catalog.messier[index]);
 }
@@ -429,9 +478,43 @@ const tonightDialog = document.getElementById('tonight-dialog');
 const tonightTitle = document.getElementById('tonight-title');
 const tonightBody = document.getElementById('tonight-body');
 
+// --- Cloud forecast (only when the "Dự báo mây" switch is on) ---
+const safeStorage = (() => { try { return localStorage; } catch { return { getItem: () => null, setItem() {} }; } })();
+const cachedFetch = createCachedFetch({ storage: safeStorage });
+// One copy per rounded place; used for an hour; never two requests within 10 minutes (and longer after failures).
+function loadWeather() {
+  return cachedFetch(`weather:${roundCoord(view.lat)},${roundCoord(view.lon)}`, forecastUrl(view.lat, view.lon),
+    { validate: parseForecast, maxAgeMs: 3600000, minIntervalMs: 10 * 60000, backoffMs: 5 * 60000 });
+}
+
+function cloudNodes(model) {
+  const el = (tag, className, content) => { const e = document.createElement(tag); if (className) e.className = className; if (content !== undefined) e.textContent = content; return e; };
+  const nodes = [el('p', 'cloud-summary', model.summary)];
+  if (model.bars.length) {
+    const strip = el('div', 'cloud-strip');
+    strip.setAttribute('role', 'img');
+    strip.setAttribute('aria-label', model.ariaLabel);
+    strip.style.setProperty('--n', model.bars.length);
+    const axis = el('div', 'cloud-axis');
+    axis.setAttribute('aria-hidden', 'true');
+    axis.style.setProperty('--n', model.bars.length);
+    for (const b of model.bars) {
+      const bar = el('span', b.cloud === null ? 'cloud-bar missing' : 'cloud-bar');
+      bar.style.setProperty('--cloud', b.cloud ?? 0);
+      bar.style.setProperty('--low', b.low ?? 0);
+      strip.append(bar);
+      axis.append(el('span', '', b.label));
+    }
+    nodes.push(strip, axis);
+  }
+  for (const line of model.lines) nodes.push(el('p', 'cloud-meta', line));
+  return nodes;
+}
+
 function renderTonight() {
   if (!tonightDialog.open) return;
-  const model = tonightModel(nightSummary(view.now().getTime(), view.lat, view.lon), clockText, dateText);
+  const summary = nightSummary(view.now().getTime(), view.lat, view.lon);
+  const model = tonightModel(summary, clockText, dateText);
   tonightTitle.textContent = model.title;
   const nodes = [];
   const text = (tag, content, className) => { const el = document.createElement(tag); el.textContent = content; if (className) el.className = className; return el; };
@@ -439,6 +522,17 @@ function renderTonight() {
   for (const section of model.sections) {
     nodes.push(text('h3', section.heading));
     for (const line of section.lines) nodes.push(text('p', line));
+  }
+  if (weatherOn && summary.kind !== 'midnight-sun') {
+    const host = document.createElement('div');
+    host.id = 'cloud-section';
+    host.append(text('p', 'Đang tải dự báo mây…', 'cloud-meta'));
+    nodes.push(text('h3', 'Mây'), host);
+    const night = summary.dark ?? summary.night;
+    // A late answer lands in this host: if the dialog was redrawn meanwhile, the host is gone and nothing visible changes.
+    loadWeather().then((result) => {
+      host.replaceChildren(...cloudNodes(cloudSectionModel({ result, window: night, now: Date.now(), fmt: clockText, hourOf: (ms) => new Date(ms).getHours() })));
+    });
   }
   if (model.planets.length) {
     nodes.push(text('h3', 'Hành tinh'));
@@ -545,6 +639,82 @@ document.getElementById('tonight-events').addEventListener('click', () => {
 });
 document.getElementById('events-close').addEventListener('click', () => eventsDialog.close());
 
+// --- Satellite passes: the next 7 days of ISS, Tiangong and Hubble that can be seen with the naked eye ---
+const satDialog = document.getElementById('sat-dialog');
+const satList = document.getElementById('sat-list');
+const satOrbit = document.getElementById('sat-orbit');
+const DAY_MS = 86400000;
+let satRowsCache = { key: null, result: null };
+
+// Rows (or a message) for the 7 days from the real moment. An orbit is only trusted within MAX_DAYS of its epoch.
+function satelliteRows() {
+  if (!satellitesOn) return { message: emptyMessage('off') };
+  const list = view.satellites.filter(Boolean);
+  if (!list.length) return { message: emptyMessage('none') };
+  const from = view.now().getTime() - view.timeOffsetMs, to = from + 7 * DAY_MS;
+  const key = `${satelliteResult && satelliteResult.fetchedAt}:${view.lat}:${view.lon}:${Math.floor(from / (30 * 60000))}`;
+  if (satRowsCache.key === key) return satRowsCache.result;
+  const passes = [];
+  let usable = 0;
+  for (const t of list) {
+    const lo = Math.max(from, t.el.epochMs - MAX_DAYS * DAY_MS), hi = Math.min(to, t.el.epochMs + MAX_DAYS * DAY_MS);
+    if (hi <= lo) continue;
+    usable++;
+    passes.push(...findPasses(t, view.lat, view.lon, lo, hi));
+  }
+  passes.sort((a, b) => a.start - b.start);
+  const byNum = Object.fromEntries(list.map((t) => [t.satnum, t]));
+  const today = localDay(from);
+  const dayLabel = (ms) => {
+    const diff = Math.round((localDay(ms) - today) / DAY_MS);
+    return diff === 0 ? `Hôm nay · ${dateText(ms)}` : diff === 1 ? `Ngày mai · ${dateText(ms)}` : dateText(ms);
+  };
+  const result = !usable ? { message: emptyMessage('stale') } : !passes.length ? { message: emptyMessage('empty') }
+    : { rows: passRows(passes, { fmt: clockText, dayLabel, ageStateAt: (p) => (ageState(byNum[p.satnum].el, p.start).state === 'ok' ? 'ok' : 'old') }) };
+  satRowsCache = { key, result };
+  return result;
+}
+
+function renderSatellites() {
+  if (!satDialog.open) return;
+  const el = (tag, className, content) => { const e = document.createElement(tag); if (className) e.className = className; e.textContent = content; return e; };
+  const { rows, message } = satelliteRows();
+  const orbit = satelliteResult && satelliteResult.fetchedAt
+    ? `Quỹ đạo từ CelesTrak, tải ${formatAge(Date.now() - satelliteResult.fetchedAt)}. Càng xa ngày đo quỹ đạo, giờ bay qua càng có thể lệch; quá ${MAX_DAYS} ngày thì không dự đoán.${satelliteResult.error && satelliteResult.error !== 'too-soon' ? ` Không tải được quỹ đạo mới (${reasonText(satelliteResult.error)}).` : ''}`
+    : '';
+  satOrbit.textContent = orbit;
+  if (message) { satList.replaceChildren(el('li', 'group', message)); return; }
+  const items = [];
+  let day = null;
+  for (const row of rows) {
+    if (row.day !== day) { day = row.day; items.push(el('li', 'group', day)); }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(el('span', 'result-name', row.title), el('span', 'result-sub', row.sub));
+    button.addEventListener('click', () => {
+      const index = SATELLITES.findIndex((s) => String(s.id) === row.pass.satnum);
+      if (!jumpToTime(row.pass.peak)) return say('Lần bay qua này xa hơn một năm, không dịch giờ tới được.', 6000);
+      satDialog.close();
+      chooseTarget({ ref: { kind: 'sat', index }, label: SATELLITES[index].name });
+      say(`Đang xem bầu trời lúc ${row.pass.name} cao nhất`, 6000);
+    });
+    const item = document.createElement('li');
+    item.append(button);
+    items.push(item);
+  }
+  satList.replaceChildren(...items);
+}
+
+document.getElementById('tonight-satellites').addEventListener('click', () => {
+  tonightDialog.close();
+  satOrbit.textContent = '';
+  satList.replaceChildren(Object.assign(document.createElement('li'), { className: 'group', textContent: 'Đang tính…' }));
+  satDialog.showModal();
+  setTimeout(renderSatellites, 30); // let the dialog appear first: three satellites over a week take a moment on a phone
+  if (satellitesOn) syncSatellites().then(renderSatellites); // an orbit file that is over 12 hours old is fetched now (never more than every 2 hours)
+});
+document.getElementById('sat-close').addEventListener('click', () => satDialog.close());
+
 // --- Align the compass on a bright object ---
 const alignDialog = document.getElementById('align-dialog');
 const alignList = document.getElementById('align-list');
@@ -627,3 +797,23 @@ setInterval(() => { if (view.target) updateChip(); }, 5000); // altitude changes
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js');
 }
+
+// --- Satellite orbits (ISS, Tiangong, Hubble) ---
+// One small download of the orbit file when there is none or it is over 12 hours old, and never more often than every
+// 2 hours (CelesTrak blocks addresses that ask sooner). It carries no place: the request is the same for everyone.
+async function syncSatellites() {
+  if (!satellitesOn) {
+    view.setSatellites(null);
+    if (view.target && view.target.ref.kind === 'sat') view.clearTarget();
+    updateChip();
+    return;
+  }
+  const result = await cachedFetch('satellites', ORBITS_URL, { validate: parseOrbitFile, maxAgeMs: 12 * 3600000, minIntervalMs: 2 * 3600000, backoffMs: 30 * 60000 });
+  satelliteResult = result;
+  if (!satellitesOn || !result.data) return;
+  view.setSatellites(buildTracked(result.data));
+  if (view.target) updateChip();
+}
+satellitesInit = true;
+syncSatellites();
+setInterval(() => { if (satellitesOn) syncSatellites(); }, 30 * 60000); // a phone left open for days gets fresh orbits

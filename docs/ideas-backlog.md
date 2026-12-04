@@ -19,8 +19,8 @@ Cập nhật lần cuối: sau buổi brainstorm "feature thú vị". Mỗi ý t
 
 | # | Ý tưởng | Vì sao khó | Cần gì |
 |---|---|---|---|
-| 11 | Trạm ISS và vệ tinh sáng ("ISS bay qua lúc 19:42", vẽ quỹ đạo) | Phải tự viết thuật toán SGP4 (khoảng vài trăm dòng, cần kiểm chứng kỹ) và dữ liệu quỹ đạo (TLE) cũ đi rất nhanh, nên sai dần nếu không cập nhật | **Cần mạng định kỳ** để tải TLE (CelesTrak). Không thuần offline |
-| 12 | Dự báo mây và độ đẹp của đêm | Phụ thuộc dịch vụ thời tiết bên ngoài (Open-Meteo): giới hạn, thay đổi API, lỗi mạng; cần công thức "điểm đêm" hợp lý | **Cần mạng**, không chạy offline |
+| 11 | (**Đang lên plan**, `docs/plans/forecast-satellites.md`) Trạm ISS và vệ tinh sáng ("ISS bay qua lúc 19:42", vẽ quỹ đạo) | Phải tự viết thuật toán SGP4 (khoảng vài trăm dòng, cần kiểm chứng kỹ) và dữ liệu quỹ đạo (TLE) cũ đi rất nhanh, nên sai dần nếu không cập nhật | **Cần mạng định kỳ** để tải TLE (CelesTrak). Không thuần offline |
+| 12 | (**Đang lên plan**, `docs/plans/forecast-satellites.md`) Dự báo mây và độ đẹp của đêm | Phụ thuộc dịch vụ thời tiết bên ngoài (Open-Meteo): giới hạn, thay đổi API, lỗi mạng; cần công thức "điểm đêm" hợp lý | **Cần mạng**, không chạy offline |
 | 13 | Xuất ảnh bản đồ để chia sẻ | Công sức nhỏ, nhưng nằm trong nhóm "chưa cần": canvas, chế độ đỏ, giấy phép dữ liệu (CC BY-SA yêu cầu ghi nguồn trong ảnh) | Quyết định về ghi nguồn trong ảnh xuất |
 
 ## Đã nêu nhưng chưa chọn
@@ -53,5 +53,5 @@ Cập nhật lần cuối: sau buổi brainstorm "feature thú vị". Mỗi ý t
 
 - Bù tiến động (đang lệch khoảng 0,36°; bạn đã quyết định chưa làm).
 - Serpens Caput/Cauda dùng chung đường nối nên vẽ trùng.
-- Lưu các script kiểm tra Chrome headless vào repo (hiện nằm ở thư mục tạm; **đã mất hết sau lần khởi động lại máy ngày 2/12/2026**, lần thứ tư; dữ liệu Horizons thì đã nhúng trong `test/`).
+- ~~Lưu các script kiểm tra Chrome headless vào repo~~ **Đã làm** (`tools/e2e/`, dựng lại ngày 2/12/2026 sau khi mất lần thứ tư; chạy bằng `node tools/e2e/run-all.mjs`).
 - Thử toàn bộ app trên điện thoại thật.

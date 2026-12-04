@@ -57,7 +57,7 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
   ngày (dd/mm), dòng dưới là độ lệch ("+3 giờ", "+1 ngày 3 giờ", "−2 ngày"). Dùng dấu trừ thật (−).
 - **Bảng dịch giờ:** chạm nút giờ để mở/đóng, nằm trong khung dưới cùng, giữa chip đích và thanh nút. Viền
   mảnh, nền đen mờ 40%. Dòng trạng thái 12px ("Đang xem giờ hiện tại" hoặc "Đang xem: … (+3 giờ so với bây
-  giờ)"), thanh trượt ±24 giờ bước 5 phút cao 48px (thanh vẽ bằng biến màu: rãnh `--constellation-line`, núm
+  giờ)"), thanh trượt ±24 giờ bước 1 phút (trước đây 5 phút; đổi ở Step 7 để nhảy tới đỉnh một lần bay qua của vệ tinh cho đúng) cao 48px (thanh vẽ bằng biến màu: rãnh `--constellation-line`, núm
   `--accent`, vì thanh gốc của trình duyệt màu xám sáng, chói ở chế độ đỏ), hàng 4 nút cao 48px chữ 12px:
   "−1 ngày", "+1 ngày", "+1 tuần", "Về hiện tại". Tổng độ lệch giới hạn khoảng ±1 năm.
 - Khi đang xem giờ khác, nút "Căn" bị từ chối (báo "Về giờ hiện tại trước khi căn chỉnh").
@@ -102,7 +102,9 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
   Dùng `role="switch"` và `aria-checked`. Công tắc không dùng được (vd trình duyệt không hỗ trợ rung) mờ đi và ghi
   lý do.
 - **Các công tắc:** "Tên sao, chòm sao, hành tinh" (khóa lưu cũ `labels`, nên lựa chọn của người dùng được giữ),
-  "Đường nối chòm sao" (`lines`), "Dải Ngân Hà" (`milkyway`), "Rung khi ngắm trúng" (`haptics`). Mặc định đều bật.
+  "Đường nối chòm sao" (`lines`), "Dải Ngân Hà" (`milkyway`), "Dự báo mây" (`weather`), "Rung khi ngắm trúng" (`haptics`).
+  Mặc định đều bật, **trừ "Dự báo mây" mặc định tắt**: đó là công tắc duy nhất làm app gửi dữ liệu ra ngoài (vị trí làm tròn
+  0,1°, khoảng 11 km, tới open-meteo.com), nên ghi chú của nó nói rõ gửi gì, khi nào, và "Tắt thì không gửi gì".
 - **Dải Ngân Hà:** vẽ dưới đường nối và sao, bằng màu nhãn (`--label`, nên chế độ đỏ tự thành đỏ) với độ trong suốt tối
   đa 0,3 ở lõi, giảm dần ra mép; phần dưới đường chân trời nhân 0,35 như sao. Ghi chú trong hộp thoại: "Chỉ thấy được
   bằng mắt ở nơi tối, xa đèn thành phố." Trình duyệt thiếu `DecompressionStream` hoặc tải lỗi: công tắc mờ đi, ghi lý do.
@@ -144,6 +146,31 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
   ghi giờ, kèm "(có thể lệch khoảng 1 ngày)".
 - **Thẻ điểm phóng:** hoạt động, đỉnh, số sao băng mỗi giờ (ZHR), tốc độ, vị trí điểm phóng (RA/Dec), Trăng lúc đỉnh;
   ghi chú giải thích ZHR.
+
+## Dự báo mây trong "Tối nay"
+- **Chỉ hiện khi công tắc "Dự báo mây" bật.** Mục "Mây" nằm sau mục Mặt Trăng và trước Hành tinh, tính cho **khoảng trời tối** của đêm đang xem (không có thì cả đêm). Không hiện ở ngày Mặt Trời không lặn.
+- **Câu mức độ** 14px màu sao: "Ít mây: trung bình 35%, ít nhất 10% lúc 23:00", thêm "mây thấp dày" khi mây thấp trung bình từ 60%, và "khả năng mưa tới x%" từ 50%. Bốn mức: dưới 20% "Trời quang", 20–50% "Ít mây", 50–80% "Nhiều mây", từ 80% "Gần như kín mây". **Không có điểm số tổng hợp.**
+- **Dải cột:** cao 40px, mỗi giờ một cột rộng bằng nhau, khe 2px; nền cột màu đường chòm sao; phần mây tổng tô màu nhãn với độ trong suốt 0,45, mây thấp tô đặc màu nhãn phía dưới; giờ không có số liệu để trống. Nhãn giờ 12px màu nhãn ("21h") dưới mỗi cột thứ ba theo giờ của máy. Dải có `role="img"` và `aria-label` liệt kê từng giờ ("Mây theo giờ: 18h 87%, 19h 80%, ...") nên người dùng trình đọc màn hình không mất thông tin. Chỉ dùng biến màu có sẵn (kể cả chế độ đỏ).
+- **Chữ phụ 12px màu nhãn:** tuổi dữ liệu ("Cập nhật 3 giờ trước", thêm "(đã cũ)" từ 12 giờ), thông báo lỗi khi đang dùng bản đã lưu ("Không tải được dự báo mới (...); đang dùng bản đã lưu."), ghi chú độ tin cậy, ghi nguồn "Dữ liệu thời tiết: Open-Meteo.com (CC BY 4.0), đã tính trung bình theo đêm.". Không dùng màu cảnh báo mới: chỉ bằng chữ.
+- **Trạng thái:** "Đang tải dự báo mây…" khi chờ (phần còn lại của Tối nay hiện ngay, không chờ); "Chưa có dự báo cho đêm này." khi đêm nằm ngoài phạm vi dự báo hoặc thiếu dữ liệu (dưới 75% đêm có số liệu); "Chưa tải được dự báo mây (lý do). Thử lại khi có mạng." khi chưa có bản nào.
+- **Tần suất gọi:** một bản lưu cho mỗi vị trí làm tròn; dùng lại trong 1 giờ; hai yêu cầu cách nhau tối thiểu 10 phút, và lâu hơn sau lỗi (gấp đôi mỗi lần, tối đa 6 giờ); chỉ gọi khi mở "Tối nay".
+
+## Vệ tinh trên bản đồ (ISS, Tiangong, Hubble)
+- **Dấu thoi:** hình thoi nét 1,5px màu nhấn, nửa đường chéo 7px, kèm tên 12px bên phải (ISS, Tiangong, Hubble); chỉ vẽ khi vệ tinh **trên đường chân trời**; **mờ còn 0,35 khi đang trong bóng Trái Đất** (không được Mặt Trời chiếu, nên mắt thường không thấy). Khác điểm phóng (tia 6 nhánh) và vòng khoanh của đích (hình tròn).
+- **Khi là đích:** vòng khoanh và mũi tên như mọi đích, tên nằm trên chip (không vẽ tên thường), cùng **đường đi nét đứt (4px vẽ, 4px nghỉ, nét 1,5px, màu nhãn) trong 5 phút trước và 5 phút sau** thời điểm đang xem, chỉ phần trên đường chân trời.
+- **Vị trí tính theo từng khung hình** (không theo vòng 10 giây), và khi chỉ có chế độ kéo thì bản đồ tự vẽ lại **mỗi giây** nếu có vệ tinh đang trên trời (không vẽ lại gì khi không có).
+- **Công tắc "Vệ tinh (ISS, Tiangong, Hubble)" trong Lớp, mặc định bật.** Ghi chú: tải quỹ đạo từ celestrak.org khi mở app, không gửi vị trí. Tắt thì không tải, không vẽ, xóa đích nếu đang là vệ tinh, và tìm "ISS" báo "Vệ tinh đang tắt".
+- **Chip của vệ tinh:** dòng đầu như mọi đích ("ISS · cao 22° · hướng 311°"); dòng hai là "đang thấy được, hết lúc 05:54 PM" hoặc "lần thấy được tiếp theo: 22:33 mai, cao nhất 23°" hoặc "không có lần nào thấy được trong 3 ngày tới". Không có nút "Căn" (vệ tinh quá nhanh); có nút ⓘ mở thẻ vệ tinh.
+- **Tuổi dữ liệu quỹ đạo, tính theo giờ đang xem** (không phải giờ thật): đến 2 ngày bình thường; từ 2 đến 7 ngày thêm "quỹ đạo cũ N ngày, giờ có thể lệch"; quá 7 ngày **không vẽ và không đoán vị trí**, chip ghi "ISS · ngoài thời hạn dữ liệu quỹ đạo (N ngày)" và "Cần cập nhật quỹ đạo (cần mạng) để dự đoán". Các ngưỡng 2 và 7 ngày là lựa chọn thận trọng, chưa đo.
+- **Chưa có dữ liệu** (lần đầu mở app khi không có mạng): chọn vệ tinh thì dòng trạng thái báo "Chưa có dữ liệu quỹ đạo vệ tinh (cần mạng ít nhất một lần)", không chọn được.
+
+## Vệ tinh bay qua (hộp thoại và thẻ)
+- **Hàng nút trong "Tối nay":** hai hàng, mỗi nút cao ≥ 48px: hàng 1 "Sự kiện sắp tới…" và "Vệ tinh bay qua…" (hai nút chia đôi chiều rộng), hàng 2 "Đóng"; khoảng cách giữa hai hàng 8px.
+- **Hộp thoại "Vệ tinh bay qua":** cùng kiểu danh sách sự kiện: đầu hộp thoại hai dòng chú thích 12px màu nhãn (một dòng nói "thấy được" nghĩa là gì: cao trên 10°, còn được Mặt Trời chiếu, Mặt Trời dưới −6°; một dòng nói quỹ đạo lấy từ CelesTrak, tải cách đây bao lâu, càng xa ngày đo càng có thể lệch, quá 7 ngày không dự đoán, và lý do nếu không tải được bản mới); danh sách cuộn được; tiêu đề ngày 12px chữ hoa giãn chữ 1px ("Hôm nay · 03/12", "Ngày mai · 04/12", rồi chỉ ngày); mỗi lần bay qua một hàng cao tối thiểu 48px, tên 14px ("ISS · 06:36 PM", giờ bắt đầu thấy được) và dòng phụ 12px ("cao nhất 28° · từ Tây Tây Bắc sang Nam · sáng khoảng −2 · thấy 6 phút"). Hướng theo 16 điểm la bàn tiếng Việt; độ sáng làm tròn tới cấp nguyên, dấu trừ thật; thêm "hiện ra giữa trời, khi ra khỏi bóng Trái Đất" hoặc "tắt giữa trời, khi vào bóng Trái Đất" khi lần bay qua bắt đầu hay kết thúc cao hơn 12°; thêm "giờ có thể lệch" khi quỹ đạo cách ngày đo quá 2 ngày vào giờ đó.
+- **Chạm một hàng:** đóng hộp thoại, mở bảng thời gian, dịch giờ tới lúc vệ tinh cao nhất (bước thanh trượt là **1 phút**, để không lệch quá nửa phút trong lần bay qua dài khoảng 6 phút), chọn vệ tinh làm đích (bản đồ xoay tới nó).
+- **Quỹ đạo chỉ được tin trong 7 ngày quanh ngày đo:** danh sách chỉ gồm các lần bay qua trong 7 ngày tới và trong khoảng đó; nếu mọi quỹ đạo quá cũ thì thay danh sách bằng "Quỹ đạo đã quá cũ để dự đoán lần bay qua. Mở app khi có mạng để cập nhật."
+- **Các thông báo thay cho danh sách:** "Vệ tinh đang tắt: bật lại trong hộp thoại Lớp.", "Chưa có dữ liệu quỹ đạo vệ tinh (cần mạng ít nhất một lần).", "Không có lần nào thấy được trong 7 ngày tới." (ở vĩ độ 80° Bắc chẳng hạn). Mở hộp thoại khi bản quỹ đạo lưu cũ hơn 12 giờ thì tải bản mới (không bao giờ thường hơn 2 giờ một lần).
+- **Thẻ vệ tinh (ⓘ):** độ cao so với mặt đất, tốc độ, một vòng quanh Trái Đất, độ nghiêng quỹ đạo, khoảng cách tới bạn, độ sáng ước tính (ghi "sai khoảng 1 cấp"; "đang dưới đường chân trời" hoặc "đang trong bóng Trái Đất: không thấy" khi phù hợp), ngày đo quỹ đạo kèm "cũ" hoặc "quá cũ"; quỹ đạo quá cũ thì bỏ các dòng về vị trí hiện tại.
 
 ## Căn chỉnh la bàn
 - **Nút "Căn chỉnh"** (thanh nút dưới) mở hộp thoại gợi ý: đoạn hướng dẫn 12px màu nhãn, rồi danh sách tối đa

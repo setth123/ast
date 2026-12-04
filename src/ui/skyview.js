@@ -7,6 +7,8 @@ import { altAzToVector, makeCamera, pixelScale, project } from './projection.js'
 import { DEFAULT_INSETS, separationDeg, targetIndicator } from './target.js';
 import { createAimDetector } from './aim.js';
 import { isActive } from '../astro/meteors.js';
+import { lookAt, observe } from '../sat/observe.js';
+import { ageState } from '../sat/tracked.js';
 import { MW_CELL, fillMilkyWay, horizontalToEquatorial, parseColor } from './milkyway.js';
 import { TAP_RADIUS_MAX, isTap, pickCandidate } from './pick.js';
 import { alignButtonVisible, checkAlignment, rankAlignCandidates } from './align.js';
@@ -15,6 +17,9 @@ const FOV_MIN = 10;
 const FOV_MAX = 120;
 const MAG_FAINTEST = 6;
 const RADIANT_R = 9; // radius of the six-spoked radiant mark, px
+const SAT_R = 7; // half the diagonal of the diamond that marks a satellite, px
+const SAT_PATH_S = 300; // the path drawn for a satellite that is the target runs this many seconds either side of now
+const SAT_PATH_STEP_S = 10;
 const RECOMPUTE_MS = 10000; // the sky turns 15 deg/hour; 10 s is ~0.04 deg
 const SENSOR_SMOOTHING = 0.25; // 0..1, higher = follows the sensor faster
 
@@ -36,6 +41,9 @@ export class SkyView {
     this.showLabels = true;
     this.showLines = true;
     this.showMilkyWay = true;
+    this.satellites = []; // [{name, id, el, sat, stdMag} | null], in the order of SATELLITES (src/sat/tracked.js)
+    this.showSatellites = true;
+    this.satFrame = null; // the satellites' positions, remembered for a few milliseconds
     this.milkyWay = null; // the baked grid once loaded (see milkyway.js); nothing is drawn until then
     this.mwCanvas = null; // small off-screen canvas the glow is drawn on, then scaled up
     this.aim = createAimDetector(); // fires once when the phone swings onto the target
@@ -61,6 +69,8 @@ export class SkyView {
     if (!this.fixedDate) {
       setInterval(() => { this.recompute(); this.render(); }, RECOMPUTE_MS);
     }
+    // A satellite crosses the sky in minutes: while one is up, redraw every second even if nothing else moves.
+    setInterval(() => { if (this.satellitesUp()) this.render(); }, 1000);
   }
 
   refreshColors() {
@@ -76,6 +86,47 @@ export class SkyView {
   setLabels(on) {
     this.showLabels = on;
     this.render();
+  }
+
+  // The orbits (or null/[] for none). Drawn, searched and targeted only while the switch is on.
+  setSatellites(list) {
+    this.satellites = list || [];
+    this.satFrame = null;
+    this.render();
+  }
+
+  setShowSatellites(on) {
+    this.showSatellites = on;
+    this.satFrame = null;
+    this.render();
+  }
+
+  satelliteTracked(index) {
+    return this.showSatellites ? this.satellites[index] ?? null : null;
+  }
+
+  // Where every satellite is at the displayed moment: [{alt, az, range, lit, mag, days, state} | {stale: true, days} | null].
+  // Remembered for 50 ms: one frame asks several times.
+  satStates() {
+    const ms = this.now().getTime(), key = `${Math.floor(ms / 50)}:${this.lat}:${this.lon}`;
+    if (this.satFrame && this.satFrame.key === key) return this.satFrame.states;
+    const states = this.satellites.map((t) => {
+      if (!t || !this.showSatellites) return null;
+      const age = ageState(t.el, ms);
+      if (age.state === 'stale') return { stale: true, days: age.days, state: 'stale' };
+      const s = observe(t.sat, t.el, ms, this.lat, this.lon, t.stdMag);
+      return s ? { alt: s.alt, az: s.az, range: s.range, lit: s.lit, mag: s.mag, days: age.days, state: age.state } : null;
+    });
+    this.satFrame = { key, states };
+    return states;
+  }
+
+  satelliteState(index) {
+    return this.satStates()[index] ?? null;
+  }
+
+  satellitesUp() {
+    return this.satStates().some((s) => s && !s.stale && s.alt >= 0);
   }
 
   setMilkyWay(on) {
@@ -170,6 +221,7 @@ export class SkyView {
     this.drawStars(cam, scale, cx, cy, w, h);
     this.drawBodies(cam, scale, cx, cy);
     this.drawRadiants(cam, scale, cx, cy, w, h);
+    this.drawSatellites(cam, scale, cx, cy, w, h);
     this.drawHorizon(cam, scale, cx, cy);
     if (this.showLabels) this.drawLabels(cam, scale, cx, cy, w, h);
     this.drawTarget(cam, scale, w, h);
@@ -203,6 +255,51 @@ export class SkyView {
       }
       ctx.stroke();
       if (!(this.target && this.target.ref.kind === 'meteor' && this.target.ref.index === i)) ctx.fillText(m.name, x + RADIANT_R + 5, y);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // Satellites above the horizon: a diamond and the name (dim while in the Earth's shadow). The one that is the target also gets
+  // its path for the next and the last few minutes, dashed, drawn under the diamond.
+  drawSatellites(cam, scale, cx, cy, w, h) {
+    const { ctx, colors } = this;
+    const states = this.satStates();
+    const target = this.target && this.target.ref.kind === 'sat' ? this.target.ref.index : -1;
+    const ms = this.now().getTime();
+    if (target >= 0 && states[target] && !states[target].stale) {
+      const t = this.satellites[target];
+      ctx.strokeStyle = colors.label;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      let pen = false;
+      for (let s = -SAT_PATH_S; s <= SAT_PATH_S; s += SAT_PATH_STEP_S) {
+        const look = lookAt(t.sat, t.el, ms + s * 1000, this.lat, this.lon);
+        const p = look && look.alt >= 0 ? project(cam, altAzToVector(look.alt, look.az), scale) : null;
+        if (!p) { pen = false; continue; }
+        if (pen) ctx.lineTo(cx + p.x, cy + p.y); else ctx.moveTo(cx + p.x, cy + p.y);
+        pen = true;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = colors.accent;
+    ctx.fillStyle = colors.accent;
+    ctx.lineWidth = 1.5;
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    states.forEach((s, i) => {
+      if (!s || s.stale || s.alt < 0) return;
+      const p = project(cam, altAzToVector(s.alt, s.az), scale);
+      if (!p) return;
+      const x = cx + p.x, y = cy + p.y;
+      if (x < -20 || x > w + 20 || y < -20 || y > h + 20) return;
+      ctx.globalAlpha = s.lit ? 1 : 0.35;
+      ctx.beginPath();
+      ctx.moveTo(x, y - SAT_R); ctx.lineTo(x + SAT_R, y); ctx.lineTo(x, y + SAT_R); ctx.lineTo(x - SAT_R, y); ctx.closePath();
+      ctx.stroke();
+      if (i !== target) ctx.fillText(this.satellites[i].name, x + SAT_R + 5, y);
     });
     ctx.globalAlpha = 1;
   }
@@ -244,6 +341,7 @@ export class SkyView {
     if (kind === 'body') return this.bodies[index].vector;
     if (kind === 'messier') return this.messierVectors[index];
     if (kind === 'meteor') return this.meteorVectors[index];
+    if (kind === 'sat') { const s = this.satStates()[index]; return s && !s.stale ? altAzToVector(s.alt, s.az) : null; }
     return null;
   }
 
@@ -260,6 +358,11 @@ export class SkyView {
   // For the UI: where the target is right now, or null if there is none.
   targetInfo() {
     const v = this.targetVector();
+    if (!v && this.target && this.target.ref.kind === 'sat') {
+      // an orbit too far from its epoch has no position, but the target stays: the chip says why
+      const s = this.satelliteState(this.target.ref.index);
+      return s && s.stale ? { label: this.target.label, stale: true, altitude: null, azimuth: null, belowHorizon: false } : null;
+    }
     if (!v) return null;
     const altitude = Math.asin(Math.max(-1, Math.min(1, v[2]))) * DEG;
     return { label: this.target.label, altitude, azimuth: (azimuthOf(v) + 360) % 360, belowHorizon: altitude < 0 };
@@ -473,7 +576,7 @@ export class SkyView {
   // declination (azimuth offset) setting. Returns {declination, delta, label} or {error}:
   // 'no-target' | 'no-sensor' | 'time-shifted' | 'below-horizon' | 'too-high' | 'altitude-mismatch'.
   alignToTarget() {
-    if (!this.target || this.target.ref.kind === 'meteor') return { error: 'no-target' }; // a radiant is a point in the sky, not something to aim at
+    if (!this.target || this.target.ref.kind === 'meteor' || this.target.ref.kind === 'sat') return { error: 'no-target' }; // a radiant is a point in the sky, a satellite too fast: nothing to aim at
     if (this.mode !== 'sensor' || !this.sensorCam) return { error: 'no-sensor' };
     // The sky on screen is not the real one while time-travelling: aligning now would skew the compass.
     if (this.timeOffsetMs !== 0) return { error: 'time-shifted' };

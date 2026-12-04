@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url).pathname;
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -74,4 +75,47 @@ test('red mode palette stays in the red family (no blue/green)', () => {
 test('every colour the CSS uses comes from the palette variables (no hard-coded hex outside :root)', () => {
   const outside = css.replace(/:root[^{]*\{[^}]*\}/g, '');
   assert.equal([...outside.matchAll(/#[0-9A-Fa-f]{3,8}\b/g)].length, 0, 'hard-coded hex colour found');
+});
+
+// ---- Service worker: only our own files go through it ----
+function swHandlers() {
+  const handlers = {};
+  const log = { opened: 0, matched: 0 };
+  const sandbox = {
+    URL,
+    self: { location: { origin: 'http://localhost:8000' }, addEventListener: (type, fn) => { handlers[type] = fn; }, skipWaiting() {}, clients: { claim() {} } },
+    caches: { open: async () => { log.opened++; return { put: async () => {}, addAll: async () => {} }; }, keys: async () => [], match: async () => { log.matched++; return undefined; } },
+    fetch: async () => ({ ok: true, clone() { return this; } }),
+  };
+  vm.runInNewContext(swSource, sandbox);
+  return { handlers, log };
+}
+function dispatchFetch(handlers, url, method = 'GET') {
+  const result = { responded: false };
+  handlers.fetch({ request: { url, method }, respondWith: (p) => { result.responded = true; result.promise = p; } });
+  return result;
+}
+
+test('service worker: requests to other sites are left alone (nothing cached, nothing served)', async () => {
+  const { handlers, log } = swHandlers();
+  for (const url of [
+    'https://api.open-meteo.com/v1/forecast?latitude=21.0&longitude=105.8',
+    'https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=JSON',
+    'http://localhost:8001/data/stars.json', // another port is another origin
+  ]) {
+    assert.equal(dispatchFetch(handlers, url).responded, false, url);
+  }
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(log, { opened: 0, matched: 0 });
+});
+
+test('service worker: our own GET requests still go through it, other methods do not', async () => {
+  const { handlers, log } = swHandlers();
+  const own = dispatchFetch(handlers, 'http://localhost:8000/data/stars.json');
+  assert.equal(own.responded, true);
+  await own.promise;
+  await new Promise((r) => setImmediate(r));
+  assert.equal(log.opened, 1, 'the answer is cached for offline use');
+  assert.equal(dispatchFetch(handlers, 'http://localhost:8000/data/stars.json', 'POST').responded, false);
+  assert.equal(dispatchFetch(handlers, 'http://localhost:8000/?lat=21.03&lon=105.85').responded, true);
 });

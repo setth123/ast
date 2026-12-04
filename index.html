@@ -53,6 +53,12 @@
       <li><button type="button" class="switch" id="sw-milkyway" role="switch" aria-checked="true">
         <span class="switch-text"><span class="switch-name">Dải Ngân Hà</span><span class="switch-note" id="milkyway-note">Chỉ thấy được bằng mắt ở nơi tối, xa đèn thành phố.</span></span><span class="switch-knob" aria-hidden="true"></span>
       </button></li>
+      <li><button type="button" class="switch" id="sw-satellites" role="switch" aria-checked="true">
+        <span class="switch-text"><span class="switch-name">Vệ tinh (ISS, Tiangong, Hubble)</span><span class="switch-note" id="satellites-note">Khi mở app, tải quỹ đạo từ celestrak.org (không gửi vị trí của bạn). Tắt thì không tải và không vẽ vệ tinh.</span></span><span class="switch-knob" aria-hidden="true"></span>
+      </button></li>
+      <li><button type="button" class="switch" id="sw-weather" role="switch" aria-checked="false">
+        <span class="switch-text"><span class="switch-name">Dự báo mây</span><span class="switch-note" id="weather-note">Khi mở "Tối nay", gửi vị trí làm tròn (khoảng 11 km) tới open-meteo.com để lấy dự báo mây. Tắt thì không gửi gì.</span></span><span class="switch-knob" aria-hidden="true"></span>
+      </button></li>
       <li><button type="button" class="switch" id="sw-haptics" role="switch" aria-checked="true">
         <span class="switch-text"><span class="switch-name">Rung khi ngắm trúng</span><span class="switch-note" id="haptics-note">Điện thoại rung một nhịp khi mặt sau hướng đúng vào thiên thể đang tìm.</span></span><span class="switch-knob" aria-hidden="true"></span>
       </button></li>
@@ -70,7 +76,15 @@
     <h2 id="tonight-title">Tối nay</h2>
     <div id="tonight-body"></div>
     <p id="tonight-note">Giờ theo đồng hồ máy. Chạm vào một hành tinh hoặc một mưa sao băng để được dẫn tới nó.</p>
-    <div class="row"><button type="button" id="tonight-events">Sự kiện sắp tới…</button><button type="button" id="tonight-close">Đóng</button></div>
+    <div class="row"><button type="button" id="tonight-events">Sự kiện sắp tới…</button><button type="button" id="tonight-satellites">Vệ tinh bay qua…</button></div>
+    <div class="row"><button type="button" id="tonight-close">Đóng</button></div>
+  </dialog>
+  <dialog id="sat-dialog" aria-labelledby="sat-title">
+    <h2 id="sat-title">Vệ tinh bay qua</h2>
+    <p id="sat-note">Chỉ các lần thấy được bằng mắt: vệ tinh cao trên 10°, còn được Mặt Trời chiếu và trời đã tối (Mặt Trời dưới −6°). Giờ theo đồng hồ máy. Chạm một lần để xem bầu trời lúc vệ tinh cao nhất.</p>
+    <p id="sat-orbit"></p>
+    <ul id="sat-list"></ul>
+    <div class="row"><button type="button" id="sat-close">Đóng</button></div>
   </dialog>
   <dialog id="events-dialog" aria-labelledby="events-title">
     <h2 id="events-title">Sự kiện sắp tới</h2>
@@ -91,6 +105,7 @@
     <p>Mặt Trời, Mặt Trăng, hành tinh: công thức của Paul Schlyter (sai số dưới 0,1° so với JPL Horizons).</p>
     <p>Sao: HYG Database v4.1 (CC BY-SA 4.0), github.com/astronexus/HYG-Database</p>
     <p>Chòm sao và vật thể Messier: d3-celestial (BSD-3-Clause), github.com/ofrohn/d3-celestial</p>
+    <p>Dự báo mây (khi bật): Open-Meteo.com, CC BY 4.0 (creativecommons.org/licenses/by/4.0), đã tính trung bình theo đêm.</p>
     <div class="row"><button type="button" id="about-close">Đóng</button></div>
   </dialog>
   <dialog id="loc-dialog" aria-labelledby="loc-title">
@@ -121,7 +136,7 @@
     </div>
     <div id="time-panel" hidden>
       <div id="time-label"></div>
-      <input id="time-slider" type="range" min="-1440" max="1440" step="5" value="0" aria-label="Dịch giờ so với bây giờ, từ trừ 24 giờ đến cộng 24 giờ">
+      <input id="time-slider" type="range" min="-1440" max="1440" step="1" value="0" aria-label="Dịch giờ so với bây giờ, từ trừ 24 giờ đến cộng 24 giờ">
       <div class="row">
         <button type="button" id="time-day-back">−1 ngày</button>
         <button type="button" id="time-day-fwd">+1 ngày</button>

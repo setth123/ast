@@ -1,4 +1,4 @@
-const CACHE = 'skymap-v14';
+const CACHE = 'skymap-v21';
 const SHELL = [
   './',
   'index.html',
@@ -13,6 +13,7 @@ const SHELL = [
   'data/stars.json',
   'data/starinfo.json',
   'src/main.js',
+  'src/net/cached-fetch.js',
   'src/astro/astro.js',
   'src/astro/declination.js',
   'src/astro/events.js',
@@ -22,6 +23,11 @@ const SHELL = [
   'src/astro/planets.js',
   'src/data/catalog.js',
   'src/location/location.js',
+  'src/sat/elements.js',
+  'src/sat/observe.js',
+  'src/sat/passes.js',
+  'src/sat/sgp4.js',
+  'src/sat/tracked.js',
   'src/search/describe.js',
   'src/search/search.js',
   'src/sensors/orientation.js',
@@ -33,11 +39,15 @@ const SHELL = [
   'src/ui/events-list.js',
   'src/ui/pick.js',
   'src/ui/align.js',
+  'src/ui/cloud-section.js',
   'src/ui/prefs.js',
+  'src/ui/sat-list.js',
+  'src/ui/sat-text.js',
   'src/ui/skyview.js',
   'src/ui/timeshift.js',
   'src/ui/target.js',
   'src/ui/tonight.js',
+  'src/weather/forecast.js',
   'src/ui/style.css',
 ];
 
@@ -59,6 +69,9 @@ self.addEventListener('activate', (e) => {
 // the app work offline. ignoreSearch: '/?lat=..&t=..' must match the cached page.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Requests to other sites (weather, satellite orbits) are not ours to cache: their URLs can hold the
+  // location, and an old answer must never be served as if it were fresh. The page keeps its own copy.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

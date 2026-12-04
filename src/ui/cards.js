@@ -157,3 +157,27 @@ export function meteorCard(shower, peakMs, moon, date) {
   const note = 'ZHR là số sao băng thấy mỗi giờ khi trời rất tối và điểm phóng ở thiên đỉnh; thực tế thường ít hơn nhiều. Nhìn rộng cả bầu trời, không cần nhìn thẳng vào điểm phóng.';
   return { title: shower.name, kind: 'Mưa sao băng', rows, note };
 }
+
+// The card of a satellite. Everything is passed in, so this stays pure:
+//   name, inclinationDeg, periodMin, epochMs (of the orbit), age {days, state}  for the orbit,
+//   now: {heightKm, speedKmS, rangeKm, alt, lit, mag} for the moment shown (null when the orbit is too old for a position),
+//   date(ms) -> "03/12".
+export function satCard({ name, inclinationDeg, periodMin, epochMs, age, now, date }) {
+  const rows = [];
+  if (now) {
+    rows.push(['Độ cao so với mặt đất', `${viNumber(now.heightKm, 0)} km`]);
+    rows.push(['Tốc độ', `${viNumber(now.speedKmS, 1)} km/s`]);
+  }
+  rows.push(['Một vòng quanh Trái Đất', `${viNumber(periodMin, 1)} phút`]);
+  rows.push(['Độ nghiêng quỹ đạo', `${viNumber(inclinationDeg, 1)}°`]);
+  if (now) {
+    rows.push(['Cách bạn', `${viNumber(now.rangeKm, 0)} km`]);
+    rows.push(['Độ sáng', now.alt < 0 ? 'đang dưới đường chân trời' : !now.lit ? 'đang trong bóng Trái Đất: không thấy' : now.mag === null ? 'không rõ' : `khoảng ${formatMag(now.mag)} (ước tính, sai khoảng 1 cấp)`]);
+  }
+  const days = Math.floor(Math.abs(age.days));
+  const when = age.days >= 0 ? `${days} ngày trước` : `${days} ngày sau`;
+  const orbitNote = age.state === 'stale' ? 'quá cũ: không đoán vị trí' : age.state === 'old' ? 'cũ: vị trí có thể lệch' : '';
+  rows.push(['Quỹ đạo đo lúc', `${date(epochMs)} (${when}${orbitNote ? `, ${orbitNote}` : ''})`]);
+  const note = 'Độ sáng thật đổi theo hướng của vệ tinh và các tấm pin. Vị trí tính từ quỹ đạo CelesTrak; càng xa lúc đo, giờ bay qua càng có thể lệch.';
+  return { title: name, kind: 'Vệ tinh', rows, note };
+}
