@@ -18,6 +18,7 @@ import { loadFlag, saveFlag } from './ui/prefs.js';
 import { formatMag } from './search/describe.js';
 import { SkyView } from './ui/skyview.js';
 import { loadMilkyWay } from './ui/milkyway.js';
+import { loadBortle, bortleAt, skyLines, NO_FILE } from './data/bortle.js';
 import { createCachedFetch, formatAge } from './net/cached-fetch.js';
 import { forecastUrl, parseForecast, roundCoord } from './weather/forecast.js';
 import { cloudSectionModel, reasonText } from './ui/cloud-section.js';
@@ -487,6 +488,22 @@ function loadWeather() {
     { validate: parseForecast, maxAgeMs: 3600000, minIntervalMs: 10 * 60000, backoffMs: 5 * 60000 });
 }
 
+// Light pollution (data/bortle.bin): looked up on this device, nothing is sent anywhere. Loaded the first time
+// "Tối nay" is opened; a missing file is tried again next time (the file is not part of the repository).
+let bortlePromise = null;
+function bortleData() {
+  bortlePromise ??= loadBortle().then((d) => { if (!d) bortlePromise = null; return d; });
+  return bortlePromise;
+}
+
+function skyNodes(cls) {
+  if (cls === undefined) return [Object.assign(document.createElement('p'), { textContent: NO_FILE })];
+  const { lines, note } = skyLines(cls);
+  const nodes = lines.map((line) => Object.assign(document.createElement('p'), { textContent: line }));
+  if (note) nodes.push(Object.assign(document.createElement('p'), { className: 'cloud-meta', textContent: note }));
+  return nodes;
+}
+
 function cloudNodes(model) {
   const el = (tag, className, content) => { const e = document.createElement(tag); if (className) e.className = className; if (content !== undefined) e.textContent = content; return e; };
   const nodes = [el('p', 'cloud-summary', model.summary)];
@@ -523,6 +540,14 @@ function renderTonight() {
     nodes.push(text('h3', section.heading));
     for (const line of section.lines) nodes.push(text('p', line));
   }
+  const sky = document.createElement('div');
+  sky.id = 'sky-section';
+  sky.append(text('p', 'Đang tra…', 'cloud-meta'));
+  nodes.push(text('h3', 'Bầu trời'), sky);
+  const { lat, lon } = view;
+  // A late answer lands in this div: if the dialog was redrawn meanwhile, the div is gone and nothing visible changes.
+  bortleData().then((data) => (data ? bortleAt(data, lat, lon) : undefined)).catch(() => undefined)
+    .then((cls) => sky.replaceChildren(...skyNodes(cls)));
   if (weatherOn && summary.kind !== 'midnight-sun') {
     const host = document.createElement('div');
     host.id = 'cloud-section';

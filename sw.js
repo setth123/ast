@@ -1,4 +1,4 @@
-const CACHE = 'skymap-v21';
+const CACHE = 'skymap-v22';
 const SHELL = [
   './',
   'index.html',
@@ -21,6 +21,7 @@ const SHELL = [
   'src/astro/night.js',
   'src/astro/sky-events.js',
   'src/astro/planets.js',
+  'src/data/bortle.js',
   'src/data/catalog.js',
   'src/location/location.js',
   'src/sat/elements.js',

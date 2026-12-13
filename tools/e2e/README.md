@@ -24,6 +24,7 @@ Mỗi bộ in từng dòng PASS/FAIL kèm số liệu thật; cuối cùng ghi `
 | `events` | Điểm phóng mưa sao băng, "Tối nay", hộp thoại sự kiện, nhảy tới đỉnh mưa, thẻ, chế độ đỏ, offline |
 | `weather` | Dự báo mây trong "Tối nay": mặc định tắt và im lặng, một yêu cầu với tọa độ làm tròn, mọi kiểu lỗi, chế độ đỏ, offline |
 | `satellites` | ISS, Tiangong, Hubble trên bản đồ: yêu cầu quỹ đạo, dấu thoi đúng điểm ảnh và chuyển động, đường đi, chip, tuổi quỹ đạo, công tắc, tần suất tải, lỗi, vẽ lại mỗi giây, offline |
+| `bortle` | Mục "Bầu trời" trong "Tối nay" cho Hà Nội, Fansipan và Nam Cực đúng với `data/bortle.bin`, vị trí trong hộp thoại, không yêu cầu ra ngoài, chế độ đỏ, offline. Cần `data/bortle.bin` (không nằm trong repo) |
 | `net` | Lớp mạng trong trình duyệt thật: yêu cầu ra ngoài không mang cookie hay referrer, service worker không lưu gì của trang khác, lỗi, hết giờ và giới hạn tần suất |
 
 ## Cách hoạt động và lưu ý

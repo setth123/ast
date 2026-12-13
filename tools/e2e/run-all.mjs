@@ -1,9 +1,9 @@
 // Runs every suite at 390px and 360px, one after another, and stops with a non-zero exit code if any fails.
-// Usage: node tools/e2e/run-all.mjs [suite names...]     (suites: regress cards milkyway events net weather satellites)
+// Usage: node tools/e2e/run-all.mjs [suite names...]     (suites: regress cards milkyway events net weather satellites bortle)
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const all = ['regress', 'cards', 'milkyway', 'events', 'net', 'weather', 'satellites'];
+const all = ['regress', 'cards', 'milkyway', 'events', 'net', 'weather', 'satellites', 'bortle'];
 const names = process.argv.slice(2).length ? process.argv.slice(2) : all;
 let failed = 0;
 for (const width of [390, 360]) {

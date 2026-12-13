@@ -62,6 +62,13 @@ chữ hoa nhỏ giãn chữ nhẹ, thông tin giờ/địa điểm 12px. Tối t
   "−1 ngày", "+1 ngày", "+1 tuần", "Về hiện tại". Tổng độ lệch giới hạn khoảng ±1 năm.
 - Khi đang xem giờ khác, nút "Căn" bị từ chối (báo "Về giờ hiện tại trước khi căn chỉnh").
 
+## Bầu trời (ô nhiễm ánh sáng)
+- Mục trong hộp "Tối nay", sau phần Trăng/đêm và trước "Mây": tiêu đề `h3` "Bầu trời", rồi 3 dòng chữ thường 14px
+  (mức "Bortle N: tên", độ sao giới hạn, "Quan sát tốt/kém…" kèm mô tả) và một dòng ghi chú 12px màu nhãn (kiểu `cloud-meta`)
+  nói rõ đây là ước lượng từ dữ liệu 2015.
+- Không dùng màu, thanh hay biểu tượng để phân biệt các mức (chế độ đỏ chỉ có một dải màu); mức là chữ.
+- Không có công tắc: tra hoàn toàn trên máy. Thiếu dữ liệu thì chỉ một dòng "Chưa có dữ liệu…".
+
 ## Tìm thiên thể
 - **Nút:** kính lúp 48×48, cột trái dưới nút "i", cùng kiểu nút góc.
 - **Hộp thoại:** ô gõ cao 48px chữ 16px (để Chrome không tự phóng to trang). Danh sách kết quả tối đa

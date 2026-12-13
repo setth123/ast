@@ -29,7 +29,7 @@ suite('regress', async (t) => {
 
   // Tonight: the original content equals the independent model, then the meteor section
   await click('btn-tonight'); await sleep(900);
-  const items = await ev(`JSON.stringify([...document.querySelectorAll('#tonight-body > *')].flatMap((el) => el.tagName === 'UL' ? [...el.querySelectorAll('li')].map((li) => li.querySelector('.result-name').textContent + ': ' + li.querySelector('.result-sub').textContent) : [el.textContent]))`).then(JSON.parse);
+  const items = await ev(`JSON.stringify([...document.querySelectorAll('#tonight-body > *')].filter((el) => el.id !== 'sky-section' && el.textContent !== 'Bầu trời').flatMap((el) => el.tagName === 'UL' ? [...el.querySelectorAll('li')].map((li) => li.querySelector('.result-name').textContent + ': ' + li.querySelector('.result-sub').textContent) : [el.textContent]))`).then(JSON.parse);
   const m = tonightModel(nightSummary(T0, LAT, LON), clockText, dateText);
   const flat = [m.intro, ...m.sections.flatMap((s) => [s.heading, ...s.lines]), 'Hành tinh', ...m.planets.map((p) => `${p.name}: ${p.sub}`)];
   const showers = JSON.parse(readFileSync(`${ROOT}/data/meteors.json`, 'utf8')).showers;

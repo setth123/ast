@@ -1,0 +1,3 @@
+# Baked from the World Atlas 2015 (CC BY-NC 4.0, no redistribution): personal use only, see docs/data-sources.md.
+# Rebuild with: python3 tools/build-bortle.py <World_Atlas_2015.tif>
+data/bortle.bin

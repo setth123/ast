@@ -25,9 +25,19 @@ test('service worker: every precached file exists (a 404 would break install)', 
   }
 });
 
+// data/bortle.bin is built from licensed data and is not in the repository (.gitignore). It must stay out of SHELL:
+// cache.addAll fails the whole install when one file is missing, which would break offline for everyone without it.
+// The fetch handler still caches it the first time it is loaded.
+const NOT_PRECACHED = ['data/bortle.bin'];
+
 test('service worker: every app file is precached (needed for offline)', () => {
-  const needed = ['index.html', 'manifest.webmanifest', ...filesUnder('src'), ...filesUnder('data'), ...filesUnder('icons')];
+  const needed = ['index.html', 'manifest.webmanifest', ...filesUnder('src'), ...filesUnder('data'), ...filesUnder('icons')]
+    .filter((f) => !NOT_PRECACHED.includes(f));
   for (const f of needed) assert.ok(shell.includes(f), `${f} is not in the sw.js SHELL list`);
+});
+
+test('service worker: the optional light pollution file is not in the precache list', () => {
+  for (const f of NOT_PRECACHED) assert.ok(!shell.includes(f), `${f} must not be precached`);
 });
 
 test('manifest: icons exist and include 192, 512 and a maskable one', () => {

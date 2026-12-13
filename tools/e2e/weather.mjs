@@ -61,7 +61,7 @@ suite('weather', async (t) => {
   check('exactly one request, to Open-Meteo, for the rounded place', seen.length === 1 && seen[0].url === forecastUrl(LAT, LON), `${seen.length}: ${seen[0]?.url}`);
   const hdr = Object.fromEntries(Object.entries(seen[0].headers).map(([k, v]) => [k.toLowerCase(), v]));
   check('no cookie, no referrer, no custom headers', !('cookie' in hdr) && !('referer' in hdr) && Object.keys(hdr).every((k) => /^(accept|accept-language|origin|user-agent|sec-[a-z-]+)$/.test(k)), JSON.stringify(Object.keys(hdr)));
-  check('the cloud heading comes after the Moon section and before the planets', JSON.stringify(s.heading) === JSON.stringify(['Độ tối', 'Mặt Trăng', 'Mây', 'Hành tinh', 'Mưa sao băng đang hoạt động'].filter((h) => s.heading.includes(h))) && s.heading.indexOf('Mây') > s.heading.indexOf('Mặt Trăng') && s.heading.indexOf('Mây') < s.heading.indexOf('Hành tinh'), JSON.stringify(s.heading));
+  check('the cloud heading comes after the Moon section and before the planets', JSON.stringify(s.heading) === JSON.stringify(['Độ tối', 'Mặt Trăng', 'Bầu trời', 'Mây', 'Hành tinh', 'Mưa sao băng đang hoạt động'].filter((h) => s.heading.includes(h))) && s.heading.indexOf('Mây') > s.heading.indexOf('Mặt Trăng') && s.heading.indexOf('Mây') < s.heading.indexOf('Hành tinh'), JSON.stringify(s.heading));
   check('the sentence equals the independent model', s.text[0] === expected.summary, `${s.text[0]}`);
   check('the meta lines: age, note, credit', s.text[1].startsWith('Cập nhật vừa xong') && s.text.slice(2).join('|') === expected.lines.slice(1).join('|'), JSON.stringify(s.text.slice(1)));
   const raw = JSON.parse(FIXTURE).hourly;
